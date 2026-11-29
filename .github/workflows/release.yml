@@ -29,19 +29,19 @@ jobs:
   linux:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tos-recomp
           fetch-depth: 0
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: To-Recomp/common
           path: common
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: To-Recomp/gcrecomp
           path: gcrecomp
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: To-Recomp/overlay
           path: overlay
@@ -158,19 +158,19 @@ jobs:
     env:
       PYTHON: python
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tos-recomp
           fetch-depth: 0
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: To-Recomp/common
           path: common
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: To-Recomp/gcrecomp
           path: gcrecomp
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: To-Recomp/overlay
           path: overlay
