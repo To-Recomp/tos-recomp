@@ -125,3 +125,10 @@ How far to trust it:
 1. Bind the GX functions to guest calls (`GXDrawDone` first), with a Linux backend behind them (Vulkan or OpenGL through SDL3).
 2. Continue the stall-and-fix loop: PAD, then the audio path (AI, DSP, AX), then the remaining DVD and CARD functions.
 3. Name the SDK functions that no signature matched, from their behavior, each with its evidence in `symbols/GQSF.manual.csv`.
+
+### Disc 2, first look
+
+A save made at the start of disc 2 (a USA save, whose game code `GQSE` was changed to `GQSF` with `gcrecomp/tools/card_gci` so that the French game sees it) loads on the merged `game/` tree: the load screen lists the party (level 53, 24:35 of play), and the game opens `map/isa_i06.bin` and draws the Iselia save point. The save is accepted by the game although it is from another region, which is a test aid only.
+
+The first run stopped on `OSPanic dvd.c:2868` ("DVDChangeDiskAsync(): You can't specify NULL to company name"): loading a disc 2 save makes the game ask for the other disc. `DVDChangeDiskAsync` (0x80104568) was unnamed, so the recompiled driver ran: its waiting queue is never initialised (`DVDInit` is replaced), so the push stored through a null pointer into the first bytes of RAM and zeroed the company code of the disc ID the game had just copied. It is now named and replaced (`dvd_funcs.cpp`): the requested disc ID becomes the current one, the command ends, the callback runs. The rest of disc 2 is still untested.
+

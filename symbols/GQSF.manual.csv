@@ -19,3 +19,4 @@
 0x80105640,__VIRetraceHandler  # real entry (sets up r3/r5 and saves LR); the fuzzy match 0x80105654 was inside the function (found by the ViRetrace agent, gcrecomp PR #27)
 0x80109CE0,ARGetBaseAddress  # found by the FieldFade agent: ARGetSize reads __AR_Size, never set because ARInit is HLE; HLE answers it
 0x80109CE8,ARGetSize  # same
+0x80104568,DVDChangeDiskAsync  # its OSPanic call passes line 2868 and "DVDChangeDiskAsync(): You can't specify NULL to company name." (the panic seen when a disc 2 save is loaded); (block r3, DiskID r4, callback r5): stores command 3 and the id and callback pointers in the block, state 2, then __DVDPushWaitingQueue(2, block); the only caller is 0x800F05E0, which passes DVDGetCurrentDiskID() copied with the disc number changed; sits between DVDCancelStreamAsync and DVDInquiryAsync

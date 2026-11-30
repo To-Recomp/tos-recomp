@@ -222,6 +222,19 @@ One compiler process needs 0.6 GB (clang) to 1.2 GB (gcc) or 1.4 GB (Zig with `-
 - `common`'s `extract` always writes a whole disc, hence disc 2 is staged and merged (1.4 GB extra at the peak). A filter in `common` would avoid it.
 - Disc 2 merged tree acceptance by the game: untested.
 
-## 6. Pending (waiting for a free machine)
+## 6. Measured end to end, and what is pending
 
-The end-to-end run on the owner's ISOs (title screen offscreen, `[gp]` frames, no unknown commands), the resume runs, the speed of -O0/-O1/-Og builds in the game, Zig compile time on the generated code and the unpacked size of the Zig toolchain, `--funcs-per-file` balance, and the symbol-change file count. This section is replaced by the numbers when they exist.
+First end-to-end run of the published Linux archive (`v0.1.0-rc.7`, nothing installed, checksum verified) on the owner's two French Redump ISOs; development machine (16 cores, 60 GB), `--jobs 4`, `nice -n 19`, warm page cache:
+
+| Stage | Wall |
+| --- | --- |
+| toolchain (first unpack, 300 MB) | 2.4 s |
+| verify (both discs) | 25.0 s |
+| extract (both discs, merged) | 8.7 s |
+| recompile | 0.8 s |
+| compile (37 files, Zig `-O1 -g0`, link included) | 123.6 s |
+| finalize | 0.2 s |
+
+The instance is 2.1 GB. `--check` says every stage is up to date and `--resume` skips all six in 0.26 s without the discs. The built `tos_boot` ran 75 s: 4496 frames presented, no unknown GP command, the game's memory-card dialog on screen.
+
+Still pending, tracked in To-Recomp/tos-recomp issues #42 (Windows and Steam Deck), #43 (build speed of `-O0`/`-Og`/`-O1` on slow machines, `--funcs-per-file` balance, symbol-change file count) and #44 (follow-ups above).
