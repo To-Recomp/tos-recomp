@@ -1,0 +1,5 @@
+# Relocatable modules the French release (GQSF) loads: the names of the .rel files in the root of the disc's files/
+# folder, one per line. tos-prepare and scripts/regen.sh pass exactly these to the recompiler (--rel); a .rel of the disc
+# that is not listed is not translated. FR_m_Top2Btl: the battle code; FR_m_Top2field: the field code.
+FR_m_Top2Btl.rel
+FR_m_Top2field.rel

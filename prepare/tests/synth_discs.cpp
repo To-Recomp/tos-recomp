@@ -6,7 +6,7 @@
 //
 //   tos-synth-discs --out DIR [--game-id GQSF]
 //
-// writes DIR/disc1.iso, DIR/disc2.iso, DIR/dumps.toml, DIR/symbols/<id>.csv and DIR/symbols/<id>.extra_funcs.txt.
+// writes DIR/disc1.iso, DIR/disc2.iso, DIR/dumps.toml, DIR/symbols/<id>.csv, <id>.extra_funcs.txt and <id>.rels.txt.
 // The program returns 42 from the game's entry point (0x80003154 for GQSF's boot harness).
 #include <cstdio>
 #include <cstring>
@@ -72,6 +72,7 @@ int main(int argc, char** argv) {
   write(out / "dumps.toml", synth::dumps_toml(id, {out / "disc1.iso", out / "disc2.iso"}));
   write(out / "symbols" / (id + ".csv"), "# synthetic: no symbols\n");
   write(out / "symbols" / (id + ".extra_funcs.txt"), "# synthetic: no extra functions\n");
+  write(out / "symbols" / (id + ".rels.txt"), "# synthetic: the game loads no module\n");
   std::printf("wrote %s\n", out.generic_string().c_str());
   return 0;
 }

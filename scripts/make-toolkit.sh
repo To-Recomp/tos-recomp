@@ -112,7 +112,12 @@ fi
 cp -r "$gcrecomp/include/gcrecomp" "$out/include/"
 cp "$here/src/main.cpp" "$out/src/main.cpp"
 cp "$here/dumps.toml" "$out/dumps.toml"
-cp "$here"/symbols/GQSF.csv "$here"/symbols/GQSF.extra_funcs.txt "$out/symbols/"
+# Every release the repository has symbols for: <ID>.csv, <ID>.manual.csv, <ID>.extra_funcs.txt, <ID>.rels.txt (names and
+# addresses, no game data). tos-prepare picks the files of the release it identifies from the discs.
+for f in "$here"/symbols/*.csv "$here"/symbols/*.extra_funcs.txt "$here"/symbols/*.rels.txt; do
+  [ -f "$f" ] && cp "$f" "$out/symbols/"
+done
+ls "$out"/symbols/*.rels.txt >/dev/null 2>&1 || { echo "no symbols/<ID>.rels.txt in $here/symbols" >&2; exit 1; }
 cp "$here/LICENSE" "$out/LICENSE"
 
 rev() { git -C "$1" rev-parse --short=12 HEAD 2>/dev/null || echo unknown; }
@@ -137,11 +142,10 @@ windows, linux_zig = windows == "1", linux_zig == "1"
 libs = ["gcrecomp_gp", "torecomp_overlay", "torecomp_overlay_core", "torecomp_imgui", "gcrecomp_runtime", "gcrecomp_gx", "gcrecomp_audio", "gcrecomp_input"]
 tk = {
     "format": 1,
-    "game_id": "GQSF",
     "project": "tos",
     "dumps": "dumps.toml",
     "recompiler": "bin/gcrecomp_recompiler" + (".exe" if windows else ""),
-    "symbols": {"dir": "symbols", "csv": "GQSF.csv", "extra_funcs": "GQSF.extra_funcs.txt"},
+    "symbols": {"dir": "symbols"},
     "build": {
         "include": ["include"],
         "sources": ["src/main.cpp"],

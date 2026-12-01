@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Play the game by hand and keep what the developers need to understand a problem.
 #
-#   scripts/play.sh [--session NAME] [--shots N] [--no-bench] [--minutes M]
+#   scripts/play.sh [--session NAME] [--shots N] [--no-bench] [--minutes M] [--disc DIR]
+#
+# --disc DIR is the extracted disc 1 (DIR/sys, DIR/files; default extracted/disc1, or TOS_DOL / TOS_FILES). The release
+# (game id) is read from DIR/sys/boot.bin by the game; tos_boot must have been built for it (scripts/regen.sh --disc DIR).
+# A memory card belongs to one game id: use a session name per release.
 #
 # Starts tos_boot with a persistent memory card image, a log, a once-per-second performance line
 # (GCRECOMP_BENCH) and a periodic screenshot, all under ~/.local/share/tos-recomp/<session>/ :
@@ -30,24 +34,27 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-session="default"; every=120; bench=1; minutes=180
+session="default"; every=120; bench=1; minutes=180; disc=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session) session="$2"; shift 2 ;;
     --shots) every="$2"; shift 2 ;;
     --no-bench) bench=0; shift ;;
     --minutes) minutes="$2"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --disc) disc="$2"; shift 2 ;;
+    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
 
 bin="${TOS_BIN:-$here/build/tos_boot}"
-dol="${TOS_DOL:-$here/extracted/disc1/sys/main.dol}"
-files="${TOS_FILES:-$here/extracted/disc1/files}"
+disc="${disc:-$here/extracted/disc1}"
+dol="${TOS_DOL:-$disc/sys/main.dol}"
+files="${TOS_FILES:-$disc/files}"
 [ -x "$bin" ] || { echo "missing $bin: build it first (scripts/regen.sh)" >&2; exit 1; }
 [ -f "$dol" ] || { echo "missing $dol: extract the disc first (docs/DEVELOPING.md)" >&2; exit 1; }
 
+echo "[play] release $(head -c 4 "$(dirname "$dol")/boot.bin" 2>/dev/null | tr -d '\0' || true) (from $(dirname "$dol")/boot.bin)"
 dir="${XDG_DATA_HOME:-$HOME/.local/share}/tos-recomp/$session"
 mkdir -p "$dir/shots"
 [ -f "$dir/card.raw" ] || echo "[play] no memory card yet: the game will ask to format a new one (choose Formater)"

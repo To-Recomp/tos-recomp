@@ -20,6 +20,7 @@
 #include "reporter.hpp"
 #include "sha256.hpp"
 #include "stages.hpp"
+#include "toolkit.hpp"
 #include "toolchain.hpp"
 #include "torecomp/content.hpp"
 #include "synth_disc.hpp"
@@ -99,6 +100,7 @@ static Discs make_discs(const fs::path& dir, std::size_t big_file = 0) {
   synth::add_file(t1, "shared/a.bin", std::string(3000, 'a'));
   synth::add_file(t1, "shared/b.bin", "bbb");
   synth::add_file(t1, "mod.rel", "relocatable");
+  synth::add_file(t1, "variant.rel", "another module the game never loads");
   synth::add_file(t1, "opening.bnr", "banner one");
   synth::add_file(t1, "only1.bin", "only on disc one");
   t2 = t1;
@@ -126,21 +128,21 @@ static fs::path make_toolkit(const fs::path& dir, const std::string& dumps, doub
   fs::copy_file(stub("fake-recompiler"), tk / "bin" / (std::string("recompiler") + kExe));
   fs::permissions(tk / "bin" / (std::string("recompiler") + kExe), fs::perms::owner_all);
   write_file(tk / "dumps.toml", dumps);
-  write_file(tk / "symbols" / "T.csv", "80000000,foo\n");
-  write_file(tk / "symbols" / "T.extra.txt", "80000100\n");
+  write_file(tk / "symbols" / "TEST.csv", "80000000,foo\n");
+  write_file(tk / "symbols" / "TEST.extra_funcs.txt", "80000100\n");
+  write_file(tk / "symbols" / "TEST.rels.txt", "# the modules the fake game loads\nmod.rel\n");
+  // another release's files: never used for this game
+  write_file(tk / "symbols" / "OTHR.csv", "80000000,other\n");
   write_file(tk / "include" / "gcrecomp" / "x.h", "// header\n");
   write_file(tk / "src" / "main.cpp", "int main() {}\n");
   write_file(tk / "lib" / "libfake.a", "archive");
   Json j = Json::object();
   j["format"] = 1;
-  j["game_id"] = "TEST";
   j["project"] = "fake";
   j["dumps"] = "dumps.toml";
   j["recompiler"] = std::string("bin/recompiler") + kExe;
   j["symbols"] = Json::object();
   j["symbols"]["dir"] = "symbols";
-  j["symbols"]["csv"] = "T.csv";
-  j["symbols"]["extra_funcs"] = "T.extra.txt";
   Json b = Json::object();
   b["include"] = Json(Json::Array{Json("include")});
   b["sources"] = Json(Json::Array{Json("src/main.cpp")});
@@ -560,6 +562,16 @@ static void test_end_to_end() {
   const Json st = Json::parse(slurp(data / "prepare.json"));
   CHECK_EQ(st.get("state").str(), std::string("ready"));
   CHECK_EQ(st.get("game_id").str(), std::string("TEST"));
+  // only the modules the release's list names are translated, not every .rel of the disc
+  {
+    const std::string unit = slurp(data / "generated" / "recomp_0001.cpp");
+    CHECK(unit.find("mod.rel") != std::string::npos);
+    CHECK(unit.find("variant.rel") == std::string::npos);
+    CHECK(fs::exists(data / "game" / "files" / "variant.rel"));  // still on the instance's disc files
+    const Json rels = st.get("stages").get("verify").get("info").get("rels");
+    CHECK_EQ(rels.items().size(), std::size_t(1));
+    CHECK_EQ(rels.items()[0].str(), std::string("mod.rel"));
+  }
   CHECK_EQ(st.get("run").get("exe").str(), std::string("bin/fake_game"));
   CHECK_EQ(st.get("versions").get("compiler").str(), std::string("fakecc 1.0 (test stub) / x86_64-fake-linux"));
   CHECK(!st.get("versions").get("symbols_sha1").str().empty());
@@ -579,7 +591,7 @@ static void test_end_to_end() {
   CHECK_EQ(run_cli({"--data", data.string(), "--toolkit", tk.string(), "--compiler", stub("fake-cxx"), "--check"}).exit, 0);
 
   // 3. symbols touched, no discs: only recompile and compile (one object) and finalize re-run
-  write_file(tk / "symbols" / "T.csv", "80000000,foo\n80000010,bar\n");
+  write_file(tk / "symbols" / "TEST.csv", "80000000,foo\n80000010,bar\n");
   CliResult chk = run_cli({"--data", data.string(), "--toolkit", tk.string(), "--compiler", stub("fake-cxx"), "--check"});
   CHECK_EQ(chk.exit, kStale);
   CHECK(chk.has("check verify up-to-date"));
@@ -602,6 +614,87 @@ static void test_end_to_end() {
   CHECK_EQ(r5.exit, 0);
   CHECK(fs::exists(data / "game" / "files" / "only1.bin"));
   CHECK_EQ(stage_names(r5, "skipped").size() >= 3, true);  // verify, recompile, compile reuse their results
+}
+
+// Release selection: the symbol files come from the game id of the disc, a release without them is refused before anything
+// is copied, and a REL list that names a file the disc lacks is refused too.
+static void test_release_selection() {
+  Temp t;
+  const Discs d = make_discs(t.dir);
+  const fs::path tk = make_toolkit(t.dir, d.dumps);
+  const fs::path sym = tk / "symbols";
+
+  // The files are those of the disc's id: swapping TEST's CSV for OTHR's changes nothing but the build's content.
+  for (const char* gone : {"TEST.csv", "TEST.extra_funcs.txt", "TEST.rels.txt"}) {
+    const fs::path keep = t.dir / gone;
+    fs::rename(sym / gone, keep);
+    const fs::path inst = t.dir / (std::string("i-") + gone);
+    CliResult r = run_cli(base_args(d, inst, tk));
+    CHECK_EQ(r.exit, kBadDump);
+    bool says = false;
+    for (const auto& l : r.lines) {
+      if (l.find(gone) != std::string::npos && l.find("no symbols") != std::string::npos) says = true;
+    }
+    CHECK(says);
+    CHECK(!fs::exists(inst / "game"));  // refused before the discs were copied
+    CHECK(!fs::exists(inst / "game.partial"));
+    fs::rename(keep, sym / gone);
+  }
+
+  // A list naming a module the disc does not have.
+  write_file(sym / "TEST.rels.txt", "mod.rel\nmissing.rel\n");
+  CliResult bad = run_cli(base_args(d, t.dir / "i-bad", tk));
+  CHECK_EQ(bad.exit, kBadDump);
+  CHECK(!fs::exists(t.dir / "i-bad" / "game"));
+  bool names = false;
+  for (const auto& l : bad.lines) if (l.find("missing.rel") != std::string::npos) names = true;
+  CHECK(names);
+
+  // An empty list is a game that loads no module: nothing is passed to --rel.
+  write_file(sym / "TEST.rels.txt", "# none\n");
+  CliResult none = run_cli(base_args(d, t.dir / "i-none", tk));
+  CHECK_EQ(none.exit, 0);
+  CHECK(slurp(t.dir / "i-none" / "generated" / "recomp_0001.cpp").find(".rel") == std::string::npos);
+  // A changed list is a new input: --resume rebuilds the translation.
+  write_file(sym / "TEST.rels.txt", "mod.rel\n");
+  CliResult changed = run_cli({"--data", (t.dir / "i-none").string(), "--toolkit", tk.string(), "--compiler", stub("fake-cxx"), "--check"});
+  CHECK_EQ(changed.exit, kStale);
+  CHECK(changed.has("check recompile stale"));
+}
+
+// The REL list file: names, comments, blank lines, repeats; anything that is not the name of a root .rel file is refused.
+static void test_rels_list() {
+  const auto l = parse_rels_list("# modules\n\nFR_m_Top2Btl.rel  # battle\n  FR_m_Top2field.rel\r\nFR_m_Top2Btl.rel\n", "list");
+  CHECK((l == std::vector<std::string>{"FR_m_Top2Btl.rel", "FR_m_Top2field.rel"}));
+  CHECK(parse_rels_list("# nothing\n\n", "list").empty());
+  for (const char* bad : {"data/x.rel\n", "x.bin\n", ".rel\n", "x\\y.rel\n"}) {
+    bool threw = false;
+    try {
+      parse_rels_list(bad, "TEST.rels.txt");
+    } catch (const Error& e) {
+      threw = std::string(e.what()).find("TEST.rels.txt") != std::string::npos;
+    }
+    CHECK(threw);
+  }
+  std::vector<std::string> absent;
+  const auto sel = select_rels({"b.rel", "gone.rel", "a.rel"}, {"a.rel", "b.rel", "c.rel"}, &absent);
+  CHECK((sel == std::vector<std::string>{"b.rel", "a.rel"}));  // the list's order, not the disc's
+  CHECK((absent == std::vector<std::string>{"gone.rel"}));
+
+  // Files of a release, found by game id in a folder that holds several.
+  Temp t;
+  write_file(t.dir / "AAAA.csv", "");
+  write_file(t.dir / "AAAA.extra_funcs.txt", "");
+  write_file(t.dir / "AAAA.rels.txt", "m.rel\n");
+  write_file(t.dir / "AAAA.manual.csv", "");
+  write_file(t.dir / "BBBB.csv", "");
+  const ReleaseSymbols a = find_release_symbols(t.dir, "AAAA");
+  CHECK(a.complete());
+  CHECK((a.rels == std::vector<std::string>{"m.rel"}));
+  const ReleaseSymbols b = find_release_symbols(t.dir, "BBBB");
+  CHECK(!b.complete());
+  CHECK((b.missing == std::vector<std::string>{"BBBB.extra_funcs.txt", "BBBB.rels.txt"}));
+  CHECK(!find_release_symbols(t.dir, "CCCC").complete());
 }
 
 // A compiler command with a target ("zig c++ -target x86_64-linux-gnu.2.31") that refuses -dumpmachine: still usable, and
@@ -1307,6 +1400,8 @@ int main() {
   test_memory_gate();
   test_end_to_end();
   test_failures();
+  test_release_selection();
+  test_rels_list();
   test_compiler_with_target();
   test_cancel();
   test_cancel_during_extract();

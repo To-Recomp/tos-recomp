@@ -97,6 +97,7 @@ class VerifyStage : public Stage {
       std::string format;
       torecomp::Identification id;
       std::uint64_t bytes = 0, dol_bytes = 0, rel_bytes = 0;
+      std::vector<std::pair<std::string, std::uint64_t>> rels;  // the .rel files in the root of files/, with their sizes
     };
     std::vector<Found> found;
     const std::size_t n = ctx.opt.discs.size();
@@ -119,11 +120,11 @@ class VerifyStage : public Stage {
         for (const auto& e : img.files()) {
           f.bytes += e.size;
           if (e.path.find('/') == std::string::npos && e.path.size() > 4 && e.path.compare(e.path.size() - 4, 4, ".rel") == 0) {
-            f.rel_bytes += e.size;
+            f.rels.emplace_back(e.path, e.size);
           }
         }
         if (!f.id.release || !f.id.disc) {
-          throw Error(kBadDump, u8(f.path) + " is not a recognised dump (it is not a known dump of " + plan_->toolkit.game_id + ")" +
+          throw Error(kBadDump, u8(f.path) + " is not a recognised dump (it is not a known dump of this game)" +
                                     (f.id.sha1.empty() ? std::string() : ". whole-image SHA-1 " + f.id.sha1));
         }
         const auto& dd = *f.id.disc;
@@ -136,11 +137,7 @@ class VerifyStage : public Stage {
                        std::to_string(dd.size) + " bytes. This image is treated as unsupported. whole-image SHA-1 " + f.id.sha1 +
                        ", content_sha1 " + f.id.content_sha1);
         }
-        if (dd.game_id != plan_->toolkit.game_id) {
-          ctx.rep.warn(u8(f.path) + " is " + f.id.release->title + " (" + dd.game_id + "), this build is made for " +
-                       plan_->toolkit.game_id + ": the recompiled code and the symbols are those of " + plan_->toolkit.game_id +
-                       ", it will probably not work.");
-        } else if (f.id.level != torecomp::Level::Unknown && effective_status(f.id) == "unsupported") {
+        if (f.id.level != torecomp::Level::Unknown && effective_status(f.id) == "unsupported") {
           ctx.rep.warn(u8(f.path) + " is a known dump of " + f.id.release->title + ", a release that has not been tested yet: " +
                        "the build may fail or the game may not work.");
         }
@@ -156,6 +153,37 @@ class VerifyStage : public Stage {
       if (found[i].id.release != found[0].id.release) {
         throw Error(kBadDump, "the disc images belong to different releases: '" + found[0].id.release->title + "' and '" +
                                   found[i].id.release->title + "'");
+      }
+    }
+    // The release's own symbols and REL list: without them the build would translate another release's code. Refused here,
+    // before the disc is copied and the long build starts.
+    const std::string game_id = found[0].id.disc->game_id;
+    const ReleaseSymbols sym = plan_->toolkit.symbols_for(game_id);
+    if (!sym.complete()) {
+      std::string list;
+      for (const auto& m : sym.missing) list += (list.empty() ? "" : ", ") + m;
+      throw Error(kBadDump, found[0].id.release->title + " (" + game_id + ") has no symbols in this toolkit (missing " + list +
+                                "): its code cannot be translated yet, the symbols of another release do not apply to it. "
+                                "Nothing was built.");
+    }
+    std::vector<std::string> rel_names;
+    for (auto& f : found) {
+      std::vector<std::string> on_disc;
+      for (const auto& r : f.rels) on_disc.push_back(r.first);
+      if (&f == &found[0]) {
+        std::vector<std::string> absent;
+        select_rels(sym.rels, on_disc, &absent);
+        if (!absent.empty()) {
+          std::string list;
+          for (const auto& m : absent) list += (list.empty() ? "" : ", ") + m;
+          throw Error(kBadDump, u8(sym.rels_file) + " names " + list + ", which " + found[0].id.release->title +
+                                    " does not have in the root of its files/ folder");
+        }
+        rel_names = sym.rels;
+      }
+      // Only the modules the game loads count: they are what gets translated.
+      for (const auto& r : f.rels) {
+        if (std::find(rel_names.begin(), rel_names.end(), r.first) != rel_names.end()) f.rel_bytes += r.second;
       }
     }
     std::vector<torecomp::Identification> ids;
@@ -195,6 +223,10 @@ class VerifyStage : public Stage {
     }
     info["discs"] = std::move(discs);
     info["release"] = found[0].id.release->id;
+    info["game_id"] = game_id;
+    Json rel_list = Json::array();
+    for (const auto& r : rel_names) rel_list.push(Json(r));
+    info["rels"] = std::move(rel_list);
     info["title"] = found[0].id.release->title;
     // Supported only when every image is a known dump of a tested release; an image that is not one of the known
     // dumps (not in Redump, or its files differ) is "unsupported", whatever its release.
@@ -204,7 +236,7 @@ class VerifyStage : public Stage {
     }
     info["status"] = status;
     ctx.state.at(name()).info = std::move(info);
-    ctx.state.meta["game_id"] = plan_->toolkit.game_id;
+    ctx.state.meta["game_id"] = game_id;
     ctx.state.meta["release"] = found[0].id.release->title;
     ctx.state.meta["release_id"] = found[0].id.release->id;
     ctx.state.meta["status"] = status;
@@ -410,11 +442,43 @@ class RecompileStage : public Stage {
   std::string title() const override { return "Translating the game code"; }
   double weight() const override { return 0.02; }
 
+  // The symbol files of the release the discs were identified as (the verify stage recorded its game id).
+  ReleaseSymbols release_symbols(Context& ctx) const {
+    const std::string id = ctx.state.at("verify").info.get("game_id").str();
+    ReleaseSymbols sym = plan_->toolkit.symbols_for(id);
+    if (!sym.complete()) {
+      throw Error(kNoToolchain, "the toolkit has no symbols for " + id + " (missing " + join(sym.missing, ", ") + ")");
+    }
+    return sym;
+  }
+
+  // The modules to translate: the REL list of the release, with the hash of each file as extracted.
+  static std::vector<std::pair<std::string, std::string>> used_rels(Context& ctx, const ReleaseSymbols& sym) {
+    std::vector<std::pair<std::string, std::string>> out;
+    std::vector<std::string> absent;
+    for (const auto& name : sym.rels) {
+      bool found = false;
+      for (const auto& r : ctx.state.at("extract").info.get("rels").items()) {
+        if (r.get("name").str() == name) {
+          out.emplace_back(name, r.get("sha1").str());
+          found = true;
+          break;
+        }
+      }
+      if (!found) absent.push_back(name);
+    }
+    if (!absent.empty()) {
+      throw Error(kBadDump, u8(sym.rels_file) + " names " + join(absent, ", ") + ", which the extracted game does not have");
+    }
+    return out;
+  }
+
   std::string input_hash(Context& ctx) override {
     const Json& ex = ctx.state.at("extract").info;
+    const ReleaseSymbols sym = release_symbols(ctx);
     std::string acc = std::string(kRecompileScheme) + "\n" + ex.get("dol_sha1").str() + "\n";
-    for (const auto& r : ex.get("rels").items()) acc += r.get("name").str() + " " + r.get("sha1").str() + "\n";
-    acc += sha1_file(plan_->toolkit.symbols_csv) + "\n" + sha1_file(plan_->toolkit.symbols_extra) + "\n";
+    for (const auto& r : used_rels(ctx, sym)) acc += r.first + " " + r.second + "\n";
+    acc += sha1_file(sym.csv) + "\n" + sha1_file(sym.extra_funcs) + "\n";
     acc += sha1_file(plan_->toolkit.recompiler) + "\n" + plan_->toolkit.project + "\n";
     return sha1_text(acc);
   }
@@ -451,12 +515,13 @@ class RecompileStage : public Stage {
     std::error_code ec;
     fs::create_directories(out, ec);
     const fs::path game = under(ctx, layout::kGame);
+    const ReleaseSymbols sym = release_symbols(ctx);
     std::vector<std::string> argv = {u8(plan_->toolkit.recompiler), u8((game / "sys" / "main.dol")),
-                                     "--csv", u8(plan_->toolkit.symbols_csv),
-                                     "--extra-funcs", u8(plan_->toolkit.symbols_extra)};
-    for (const auto& r : ctx.state.at("extract").info.get("rels").items()) {
+                                     "--csv", u8(sym.csv),
+                                     "--extra-funcs", u8(sym.extra_funcs)};
+    for (const auto& r : used_rels(ctx, sym)) {
       argv.push_back("--rel");
-      argv.push_back((game / "files" / r.get("name").str()).string());
+      argv.push_back((game / "files" / r.first).string());
     }
     argv.insert(argv.end(), {"--output", u8(out), "--project", plan_->toolkit.project});
     ctx.rep.stage_progress(0, 1, "Translating the game code");
@@ -755,7 +820,8 @@ class FinalizeStage : public Stage {
     const Toolkit& tk = plan_->toolkit;
     Json versions = tk.json.get("versions").is_object() ? tk.json.get("versions") : Json::object();
     versions["toolkit_sha1"] = tk.content_hash();
-    versions["symbols_sha1"] = sha1_text(sha1_file(tk.symbols_csv) + sha1_file(tk.symbols_extra));
+    const ReleaseSymbols sym = tk.symbols_for(ctx.state.at("verify").info.get("game_id").str());
+    versions["symbols_sha1"] = sha1_text(sha1_file(sym.csv) + sha1_file(sym.extra_funcs) + sha1_file(sym.rels_file));
     versions["recompiler_sha1"] = sha1_file(tk.recompiler);
     versions["compiler"] = ctx.state.at("compile").info.get("compiler");
     versions["tos_prepare"] = ctx.state.tool_version;
