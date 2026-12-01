@@ -15,7 +15,7 @@ Reference: PAL French disc 1 (`GQSF`), `sys/main.dol` extracted with `torecomp-d
 1. **Audio** (AI, DSP, AX).
 2. **Guest threads.** The runtime does not run them: `OSCreateThread` only fills the structure and the scheduler calls (`OSSuspendThread`, `OSDisableScheduler`, ...) are no-ops, because the SDK's scheduler spins when nothing is runnable. A game whose logic needs its other threads (the CRI ADX audio library does) will not get past that point.
 3. **A memory card.** `CARDProbeEx` reports no card. The card functions that remain are stubs that report success without storing anything. Saves in the console's own format (a memory card image) are not implemented.
-4. **Unnamed hardware-touching SDK code**: EXI, SI, DSP, and short leaf functions that no signature matched.
+4. **Unnamed hardware-touching SDK code**: done for the functions the game enters (#41, `docs/sdk-names.md`); four SDK names stay unnamed on purpose because their HLE cannot replace the recompiled code.
 5. **GP features**: lighting (vertex colors are used as they are), palette textures with 14-bit indices (C14X2), EFB-to-texture copies, indirect TEV stages, fog, mipmaps. The renderer is OpenGL 3.3 through SDL3 and has only been run on Linux (Mesa, AMD).
 
 ## First boot (`src/main.cpp`, `tos_boot`)

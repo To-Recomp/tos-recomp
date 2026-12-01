@@ -14,7 +14,75 @@ Baseline (main): `wait-file map/isa_t02` at frame 2776, `shot field` at 8533, 72
 | renamed + moved starts (47) | works |
 | misc VI/PAD/AI/AR/CARD/GX/MTX (58) | works |
 
-Excluded (kept unnamed): `OSInit`, `OSCreateHeap`, `OSSetCurrentHeap`, `DSPInit`, `OSCreateAlarm`.
+Excluded (kept unnamed): `OSInit`, `OSCreateHeap`, `OSSetCurrentHeap`, `DSPInit`, `OSCreateAlarm`. Four of them stay unnamed (next section); `OSCreateAlarm` was resolved by #41.
+
+Not merged then and merged by #41: `OSNotifyLink` and `GXSetTexRegionCallback` (the two "renamed" entries that never reached the CSV), `PPCMtmmcr0`..`PPCMtpmc4`. Not merged and wrong: `__GetImageTileCount` at 0x80116B50 and `CompleteTransfer` at 0x80160C40 were labels inside the functions (no prologue); the functions start at 0x80116B0C and 0x80160B40. `GXSetViewport` at 0x801197E8 (layout guess) is `GXSetViewportJitter`.
+
+## Hand-named (#41)
+
+Found by running the game with entry counters on every unnamed function of the SDK range (`scripts/try-symbols.sh --count-calls 0x800F6B00:0x80165000`, `scripts/count-calls.py`), then reading each one (`scripts/dol-disasm.py --names`). In the new-game run 80 unnamed functions of the SDK range were entered; after this change the ones left are the four below, `OSCreateAlarm` aside, plus game and middleware code that sits between the SDK parts (see "What is left"). The evidence of every row is in `symbols/GQSF.manual.csv`. All names are labels except two that have a gcrecomp HLE: `PADControlAllMotors` (same signature, `const u32 commands[4]`; it replaces the recompiled SI command code) and `OSCreateAlarm` (now faithful: it clears the handler and the tag only, as the SDK does; it used to zero all 0x28 bytes, which also wiped the fire time, links and period of an alarm that was still armed).
+
+Verification: `scripts/try-symbols.sh` with the final CSV (659 entries): `wait-file map/isa_t02` at frame 2757, `shot field` at 8427, 11239 presented frames, the classroom with Lloyd (RMSE 0.33 against the unnamed control, an animated scene). The control run of the unmodified CSV gives 2758 / 8428. Group by group: the label names (counting build) reached the classroom (the counting build runs slower, so its later frames shifted); with `PADControlAllMotors` bound: 2757 / 8427, 11239 frames; adding `OSCreateAlarm` and `GetFontCode`: 2757 / 8427, 11239 frames. `OSCreateAlarm` is never entered in this run, so it does not show the opening-movie cut seen with it before ([INFERENCE]: that cut came from another name of that group or from load, it did not reproduce with the faithful HLE).
+
+| name | address | what it is |
+|---|---|---|
+| PPCMtmmcr0 | 0x800F6B84 | 2-insn leaf `mtspr 952, r3 |
+| PPCMtmmcr1 | 0x800F6B8C | `mtspr 956, r3 |
+| PPCMtpmc1 | 0x800F6B94 | `mtspr 953, r3 |
+| PPCMtpmc2 | 0x800F6B9C | `mtspr 954, r3 |
+| PPCMtpmc3 | 0x800F6BA4 | `mtspr 957, r3 |
+| PPCMtpmc4 | 0x800F6BAC | `mtspr 958, r3 |
+| OSNotifyLink | 0x800FBA9C | empty function (`blr`) called by OSLink |
+| C_MTXCopy | 0x800FF9B8 | copies the 12 floats of the 3x4 matrix r3 to r4, returning at once when r3 == r4 |
+| PSMTXTranspose | 0x800FFB24 | 20 paired-single instructions: transposes the 3x3 part of the matrix in r3 into r4 and stores 0.0 (constant r2-0x52D4) in the translation column (stfs |
+| C_MTXInverse | 0x800FFB74 | C version of MTXInverse: determinant of the 3x3 part (fcmpu against 0.0 returns 0 for a singular matrix), 1.0/det (constant r2-0x52D8), cofactor terms |
+| C_VECMag | 0x801009CC | sqrt(x*x + y*y + z*z) of the vector in r3: three fmuls, two fadds, a compare with 0.0 (returns the sum itself when not positive), then frsqrte with th |
+| C_VECCrossProduct | 0x80100AC4 | cross product of r3 and r4 stored to r5 with scalar loads (6 fmuls, 3 fsubs, 3 stores) |
+| C_QUATMtx | 0x80100C5C | quaternion from the 3x4 rotation matrix r4 into r3: sums the diagonal (lfs 0x00/0x14/0x28(r4)) |
+| DVDSetAutoFatalMessaging | 0x80105360 | OSDisableInterrupts |
+| GXSetVtxDesc | 0x80113AEC | jump table on the attribute (cmplwi r3,0x19) inserting the descriptor type r4 into the vertex-descriptor bit-fields of the GX state (rlwimi on 0x14/0x |
+| GXSetVtxDescv | 0x80113D58 | the same attribute switch as GXSetVtxDesc, reading (attribute, type) pairs from the list in r3 (lwz 0(r3) / 4(r3)) until the attribute is above 0x19 ( |
+| GXSetVtxAttrFmt | 0x8011443C | jump table on the attribute (r4 - 9 <= 0x10, GX_VA_POS .. GX_VA_TEX7) writing count/type/frac (r5/r6/r7) with rlwimi into the VAT words of format r3 ( |
+| GXSetVtxAttrFmtv | 0x80114698 | the same switch as GXSetVtxAttrFmt reading (attribute, count, type, frac) tuples from a list in r4 (lwz 0/4/8, lbz 0xC) until GX_VA_NULL; called by __ |
+| GXGetVtxDesc | 0x801141C0 | jump table on the attribute (r3 <= 0x19) extracting the vertex-descriptor bit-field that GXSetVtxDesc writes |
+| GXGetVtxDescv | 0x80114374 | loops over the attributes calling GXGetVtxDesc (0x801141C0) and filling a descriptor list |
+| GXGetVtxAttrFmt | 0x801149B4 | jump table on the attribute (r4 - 9 <= 0x10) reading the count/type/frac bit-fields that GXSetVtxAttrFmt writes in the VAT words of format r3 |
+| GXSetDrawSync | 0x801153CC | OSDisableInterrupts |
+| GXAdjustForOverscan | 0x80115B88 | copies the 0x3C-byte GXRenderModeObj r3 to r4 when they differ, then subtracts 2*hor (r5) from fbWidth (offset 4), a proportional share of 2*ver from |
+| __GetImageTileCount | 0x80116B0C | jump table on the texture format (r3 <= 0x3C) giving the tile shifts (3,3 / 3,2 / 2,2 / 0,0), then *r6 = (width + (1<<s) - 1) >> s, *r7 likewise for t |
+| GXGetTexObjFmt | 0x8011701C | `lwz r3,0x14(r3) |
+| GXSetTexRegionCallback | 0x80117450 | returns the old callback and stores r3 at 0x4C8 of the GX state (lwzu r0,0x4c8(r4) |
+| GXSetTevColor | 0x801180D8 | r3 = register id, r4 = GXColor: writes BP registers 0xE0+2*id and 0xE1+2*id with the red/alpha and green/blue bytes (lbz 0..3(r4) packed with rlwimi, |
+| GXSetGPMetric | 0x80119A10 | switches on the current perf0 metric (0x59C of the GX state) to stop the old counters (BP 0x23, 0x24 and 0x67, XF 0x1006, CP 0x20), then on perf1 (0x5 |
+| GXSetViewportJitter | 0x801197E8 | when the field argument r3 is 0 subtracts 0.5 (constant r2-0x5188) from top (f2) |
+| CompleteTransfer | 0x80160B40 | SI.c static function, only caller SIInterruptHandler (offset 0x44): reads SICOMCSR (0xCC006434) and 0xCC006438, clears the transfer-complete bit, time |
+| DSPReset | 0x8015B360 | OSDisableInterrupts |
+| DSPGetDMAStatus | 0x8015B3E8 | `lhz r0,0xCC00500A; rlwinm r3,r0,0,0x16,0x16`: DSPCR & 0x200 (the DSP DMA flag) |
+| DSPAddTask | 0x8015B3F8 | OSDisableInterrupts |
+| __DSPHandler | 0x8015B4B8 | the DSP interrupt handler: registered by DSPInit with __OSSetInterruptHandler(7, 0x8015B4B8) (lis -0x7fea |
+| PADControlAllMotors | 0x80108688 | for each of the four channels: when the channel is in the present mask (r13-0x7584) and SIGetType has the no-motor bit clear, SISetCommand(chan, 0x004 |
+| OSCreateAlarm | 0x800F777C | clears handler and tag (HLE faithful) |
+| GetFontCode | 0x800FA804 | OSFont.c glyph index |
+
+## Names that stay unnamed (#41)
+
+A name binds the gcrecomp HLE of that name. These four HLEs do not do what the SDK function does with this game's data, and a faithful version would need the guest's own globals, which sit at game-specific small-data offsets, so the recompiled SDK code stays. Their addresses and what they do are listed in `symbols/GQSF.manual.csv` (comment lines).
+
+| function | address | what the SDK code does here | why the HLE cannot replace it |
+|---|---|---|---|
+| OSInit | 0x800F6EF8 | the SDK start-up: clears the performance monitor, sets the arena, `OSExceptionInit`, `__OSInitSystemCall`, `OSInitAlarm`, `__OSModuleInit`, `__OSInterruptInit`, `__OSContextInit`, `__OSCacheInit`, `EXIInit`, `SIInit`, `__OSInitSram`, `__OSThreadInit`, `__OSInitAudioSystem`, `__OSInitMemoryProtection`, the banner, `ClearArena`, `DVDInit`, `DVDInquiryAsync` | the HLE only prints; every table those calls fill (interrupt handlers, exception vectors, thread queue) is read later by recompiled code (0 frames when bound) |
+| OSSetCurrentHeap | 0x800F8004 | swaps the guest global `__OSCurrHeap` (r13-0x7DF8); 20 000 calls per run | the HLE keeps a private heap number, so the recompiled `OSAllocFromHeap` reads an unset guest global |
+| OSCreateHeap | 0x800F8084 | fills a cell of the guest `HeapArray` (r13-0x7748, `NumHeaps` r13-0x7744) | the HLE keeps a private heap table; stall at 477 frames when bound |
+| DSPInit | 0x8015B29C | sets `__DSP_init_flag` (r13-0x7248) and the task globals, installs `__DSPHandler` on interrupt 7, unmasks it | the HLE only prints; the DSP device of gcrecomp is driven by this SDK code, so the game stops before the title |
+
+A faithful HLE of the heap functions would have to read those three small-data offsets from the game, i.e. be a per-game override rather than a generic SDK replacement; the recompiled code costs nothing measurable (three instructions, nine calls).
+
+## What is left
+
+The real remainder of the unnamed functions in the SDK address range (none of them was entered by the runs below, or it is not SDK code):
+
+- SDK functions never entered in the runs (new game, and `tos-load-save.txt` on three USA saves with the game code rewritten by `card_gci --game-code GQSF`): the error and font paths (`OSFatal` 0x800FA02C, the OSFont.c helpers, `__OSUnhandledException` helpers, the reset helper at 0x800FC7EC), card helpers (0x8010E398, 0x80110C00), `GXGetVtxAttrFmtv`-style getters. They are statically called but no run reached them; a stall in one would show as an unresolved or hanging function and be named then.
+- Code between the SDK parts that is not SDK: 0x8015B160-0x8015B24F (game wrappers), 0x8015BD3C-0x8015E9F0 (game code with a "MSCF" archive loader and its decoder), 0x8011A43C-0x8015B15F (MSL C library, list and string helpers, middleware), 0x80162xxx and up (CRI audio/movie middleware).
 
 ## OSReport / OSPanic
 
@@ -250,7 +318,7 @@ Excluded (kept unnamed): `OSInit`, `OSCreateHeap`, `OSSetCurrentHeap`, `DSPInit`
 | WriteUARTN | 0x801608C8 | new (exidspdb) | align, score 0.81, start unverified, 2 refs | - | yes |
 | SIBusy | 0x80160AE4 | new (exidspdb) | align, score 1.0, start verified, 2 refs | - | yes |
 | SIIsChanBusy | 0x80160B04 | new (exidspdb) | align, score 1.0, start verified, 2 refs | - | yes |
-| CompleteTransfer | 0x80160C40 | new (exidspdb) | fuzzy, score 0.66, start unverified, 2 refs | - | yes |
+| CompleteTransfer | 0x80160C40 | new (exidspdb) | fuzzy, score 0.66, start unverified, 2 refs | - | removed: a block inside the real function, see "Hand-named" |
 | SIInterruptHandler | 0x80160E3C | new (exidspdb) | exact, score 1.0, start verified, 2 refs | - | yes |
 | SIEnablePollingInterrupt | 0x80161180 | new (exidspdb) | align, score 1.0, start verified, 2 refs | - | yes |
 | SIRegisterPollingHandler | 0x80161218 | new (exidspdb) | align, score 1.0, start verified, 2 refs | - | yes |
