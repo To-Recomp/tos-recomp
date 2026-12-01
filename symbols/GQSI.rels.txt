@@ -1,0 +1,3 @@
+# Relocatable modules the Italian release loads (the DOL opens /IT_m_top2btl.rel and /IT_m_top2field.rel), names relative to files/
+IT_m_Top2Btl.rel
+IT_m_Top2field.rel
