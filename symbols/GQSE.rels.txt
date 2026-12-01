@@ -1,0 +1,6 @@
+# Relocatable modules the USA release (GQSE) loads, one file name per line, relative to the disc's files/ folder.
+# main.dol names exactly two: "/US_r_top2btl.rel" and "/US_r_top2field.rel" (R_MultiModule.c, string table at 0x801DCAFC).
+# The other twelve .rel files on the disc (Top2Btl, Top2BtlD, Top2field, Top2fieldD, US_, US_m_, m_, r_ variants)
+# are never opened by this main.dol.
+US_r_Top2Btl.rel
+US_r_Top2field.rel
