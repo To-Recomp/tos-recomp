@@ -57,6 +57,8 @@ The addresses are those of that release's own `main.dol` (every release has its 
 
 The game id, maker code, disc number and version the game sees come from `sys/boot.bin` of the instance when `tos_boot` starts (also the card's game code); the entry point comes from the DOL header. Nothing in the harness is specific to one release.
 
+**Measured with the REL list (French, `v0.1.0`-line code, development toolkit with the system clang `-O1`, `--jobs 4`, warm page cache):** the recompiler is given the 2 modules of `GQSF.rels.txt`: 36 `.cpp` and 98,273,704 bytes of generated C++ (about 98 MB), 37 files with the harness, the same figures as before the list existed; verify 9.3 s, extract 8.8 s, recompile 0.8 s. A release that listed every `.rel` of its disc would pay for the unused ones in proportion: the USA disc has 14 modules and the rc.8 build of it generated 342 MB (120 files, 1492 s of compile) of which about 250 MB are REL code; with the list of the modules its `main.dol` opens (as for French and the other PAL releases: `<PREFIX>_m_top2btl.rel` and `<PREFIX>_m_top2field.rel`, found as strings in each `main.dol`) that returns to the French order of magnitude. The USA figure is measured when `symbols/GQSE.rels.txt` exists (To-Recomp/tos-recomp#49).
+
 ### The payload and the toolchain cache
 
 The release's `tos-prepare` is the executable (about 3 MB) followed by a **payload**: the toolkit and the pinned Zig compiler, compressed (xz/LZMA2, preset 9 extreme, one stream), then a 64-byte trailer (magic, sizes, SHA-256 of the packed stream). Everything is in `prepare/src/payload.hpp`; `tos-payload attach|info|extract` (`prepare/tools/payload_tool.cpp`) adds, shows and unpacks it.
