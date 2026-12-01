@@ -1,0 +1,22 @@
+# Names established by hand. Format: addr,name  # evidence
+# Carried over from the reference release by scripts/port-symbols.py: the same function, found by its masked instruction prefix.
+0x800F671C,OSReport  # ported (prefix); GQSF evidence (French addresses): variadic prologue (r3-r10, f1-f8 saved), then builds a va_list and calls vprintf (0x8012503C) with (fmt, va_list); callers pass a printf format in r3 (scripts/dol-disasm.py --callers 0x800F94A8)
+0x800F679C,OSPanic  # ported (prefix); GQSF evidence (French addresses): variadic; every caller passes (file string in r3, line number in r4, message in r5: e.g. li r4,0xBA5 / addi r5,r2,-0x7fe0), the OSPanic(file, line, msg, ...) signature; not OSReport (it was named OSReport by hand in error); scripts/dol-disasm.py --callers 0x800F9528
+0x800F84A4,OSDisableInterrupts  # ported (prefix); GQSF evidence (French addresses): mfmsr/mtmsr; found by the DspDevice agent (recompiled with no-op mfmsr/mtmsr they return 0)
+0x800F84B8,OSEnableInterrupts  # ported (prefix); GQSF evidence (French addresses): same
+0x800FB524,OSEnableScheduler  # ported (window); GQSF evidence (French addresses): counterpart of OSDisableScheduler (0x800FE270, HLE); left recompiled it desynchronised the scheduler counter (gcrecomp PR #25)
+0x800FF3D4,DVDClose  # ported (prefix); GQSF evidence (French addresses): calls DVDCancel(&file->cb) and returns; sits right after DVDOpen (dvdfs.c order: DVDFastOpen, DVDOpen, DVDClose); the game reached it after its first DVDOpen/read of pal_fontb0.dat and then spun inside the recompiled DVDCancel
+0x801017DC,DVDChangeDiskAsync  # ported (prefix); GQSF evidence (French addresses): its OSPanic call passes line 2868 and "DVDChangeDiskAsync(): You can't specify NULL to company name." (the panic seen when a disc 2 save is loaded); (block r3, DiskID r4, callback r5): stores command 3 and the id and callback pointers in the block, state 2, then __DVDPushWaitingQueue(2, block); the only caller is 0x800F05E0, which passes DVDGetCurrentDiskID() copied with the disc number changed; sits between DVDCancelStreamAsync and DVDInquiryAsync
+0x801028B4,__VIRetraceHandler  # ported (prefix); GQSF evidence (French addresses): real entry (sets up r3/r5 and saves LR); the fuzzy match 0x80105654 was inside the function (found by the ViRetrace agent, gcrecomp PR #27)
+0x80105338,PADInit  # ported (prefix); GQSF evidence (French addresses): called right after VIInit in the game's boot function (the SDK init order is OSInit, DVDInit, ..., CARDInit, VIInit, PADInit); fuzzy match 0.98 against Wind Waker's PADInit
+0x80105550,PADRead  # ported (prefix); GQSF evidence (French addresses): next function of Pad.c after PADInit/PADControlMotor order; fuzzy match 0.99 against Wind Waker's PADRead; unverified start
+0x8010645C,AIRegisterDMACallback  # ported (window); GQSF evidence (French addresses): identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x80106F54,ARGetBaseAddress  # ported (prefix); GQSF evidence (French addresses): found by the FieldFade agent: ARGetSize reads __AR_Size, never set because ARInit is HLE; HLE answers it
+0x80106F5C,ARGetSize  # ported (prefix); GQSF evidence (French addresses): same
+0x80109C08,CARDGetResultCode  # ported (prefix); GQSF evidence (French addresses): identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8010C8CC,CARDCheckAsync  # ported (prefix); GQSF evidence (French addresses): identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8010DB08,CARDFormatAsync  # ported (prefix); GQSF evidence (French addresses): identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8010DFC4,CARDOpen  # ported (prefix); GQSF evidence (French addresses): identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8010E48C,CARDCreate  # ported (prefix); GQSF evidence (French addresses): identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8010ECD8,CARDDeleteAsync  # ported (prefix); GQSF evidence (French addresses): identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8010EDE8,CARDDelete  # ported (prefix); GQSF evidence (French addresses): identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
