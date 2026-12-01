@@ -98,6 +98,7 @@ class VerifyStage : public Stage {
       torecomp::Identification id;
       std::uint64_t bytes = 0, dol_bytes = 0, rel_bytes = 0;
       std::vector<std::pair<std::string, std::uint64_t>> rels;  // the .rel files in the root of files/, with their sizes
+      std::map<std::string, std::uint64_t> files;  // disc path -> size
     };
     std::vector<Found> found;
     const std::size_t n = ctx.opt.discs.size();
@@ -119,6 +120,7 @@ class VerifyStage : public Stage {
         f.dol_bytes = img.main_dol().size;
         for (const auto& e : img.files()) {
           f.bytes += e.size;
+          f.files.emplace(e.path, e.size);
           if (e.path.find('/') == std::string::npos && e.path.size() > 4 && e.path.compare(e.path.size() - 4, 4, ".rel") == 0) {
             f.rels.emplace_back(e.path, e.size);
           }
@@ -205,9 +207,22 @@ class VerifyStage : public Stage {
     if (found[0].path != ctx.opt.discs[0]) ctx.rep.warn("the disc images were given in the wrong order; using disc 1 first");
 
     Json info = Json::object();
+    // What the extract stage writes for a disc: everything for disc 1, only the files disc 1 lacks for the
+    // others (the rest is read and hashed but not written).
+    const Found* first = nullptr;
+    for (const auto& f : found) {
+      if (f.id.disc->disc_number == 0) first = &f;
+    }
     Json discs = Json::array();
     for (const auto& f : found) {
+      std::uint64_t written = f.bytes;
+      if (first && &f != first) {
+        for (const auto& [path, size] : f.files) {
+          if (first->files.count(path)) written -= size;
+        }
+      }
       Json d = Json::object();
+      d["written_bytes"] = written;
       d["disc"] = static_cast<int>(f.id.disc->disc_number + 1);
       d["file"] = u8(fs::absolute(f.path));
       d["format"] = f.format;
@@ -300,9 +315,13 @@ class ExtractStage : public Stage {
     return count > 0 && fs::exists(game / "sys" / "main.dol", ec);
   }
   std::uint64_t bytes_needed(Context& ctx) override {
-    // Peak: disc 1 kept + disc 2 staged before the merge, then what the later stages write.
+    // Peak: disc 1 + the files only disc 2 has (disc 2's other files are read and hashed, not written),
+    // then what the later stages write.
     std::uint64_t need = 0;
-    for (const auto& d : ctx.state.at("verify").info.get("discs").items()) need += static_cast<std::uint64_t>(d.get("bytes").num());
+    for (const auto& d : ctx.state.at("verify").info.get("discs").items()) {
+      // states written before "written_bytes" existed: the whole disc
+      need += static_cast<std::uint64_t>(d.get("written_bytes").num(d.get("bytes").num()));
+    }
     return need + later_stages_bytes(ctx);
   }
   void clean_partial(Context& ctx) override {
@@ -350,7 +369,15 @@ class ExtractStage : public Stage {
           (void)t;
           ctx.rep.stage_progress(offset + done, total, "Copying the files of disc " + std::to_string(number));
         };
-        torecomp::Manifest m = torecomp::extract(img, target, d.get("content_sha1").str(), progress);
+        // Disc 2 repeats most of disc 1: write only the files disc 1 does not have (all are still read and hashed,
+        // so the content check and the "differs from disc 1" log below cover them).
+        torecomp::FileFilter only_new;
+        if (number != 1) {
+          std::set<std::string> have_paths;
+          for (const auto& e : entries) have_paths.insert(e.path);
+          only_new = [have_paths = std::move(have_paths)](const std::string& path, std::uint64_t) { return have_paths.count(path) == 0; };
+        }
+        torecomp::Manifest m = torecomp::extract(img, target, d.get("content_sha1").str(), progress, only_new);
         offset += static_cast<std::uint64_t>(d.get("bytes").num());
 
         if (number == 1) {
@@ -396,7 +423,7 @@ class ExtractStage : public Stage {
       write_text_atomic(partial / "paths.tsv", paths.str());
       write_text_atomic(partial / "manifest.tsv", manifest_text(entries, dol_sha1, rels));
       if (!identity) {
-        ctx.rep.warn("some disc file names were renamed for this file system (see game/paths.tsv); the game looks files up by their disc name");
+        ctx.rep.warn("some disc file names were renamed for this file system (see game/paths.tsv, which the game reads to find them by their disc name)");
       }
       remove_tree(work);
       remove_tree(under(ctx, layout::kGame));
