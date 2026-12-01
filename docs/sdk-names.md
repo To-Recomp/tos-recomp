@@ -79,6 +79,8 @@ A faithful HLE of the heap functions would have to read those three small-data o
 
 ## What is left
 
+In the three load-save runs (Iselia, the start of disc 2 as far as the missing disc 2 lets it go, Iselia ranch) the only unnamed SDK functions entered were the four above (and nothing else), so no new unnamed hardware code showed up there.
+
 The real remainder of the unnamed functions in the SDK address range (none of them was entered by the runs below, or it is not SDK code):
 
 - SDK functions never entered in the runs (new game, and `tos-load-save.txt` on three USA saves with the game code rewritten by `card_gci --game-code GQSF`): the error and font paths (`OSFatal` 0x800FA02C, the OSFont.c helpers, `__OSUnhandledException` helpers, the reset helper at 0x800FC7EC), card helpers (0x8010E398, 0x80110C00), `GXGetVtxAttrFmtv`-style getters. They are statically called but no run reached them; a stall in one would show as an unresolved or hanging function and be named then.
