@@ -1,0 +1,21 @@
+# Function entries of the UK release (GQSP) reached only through pointers: the GQSF list at this release's addresses
+# (scripts/port-symbols.py), then the ones found by running the game (scripts/add-unresolved.sh).
+8007F728
+8007F68C
+80178C28
+8015B4D8
+80151D88
+80151D98
+80104C34
+80127010
+801406D8
+80174880
+8014043C
+80140764
+801404D8
+80140610
+80061A5C
+80173574
+8000AC08
+8000AC14
+80080340

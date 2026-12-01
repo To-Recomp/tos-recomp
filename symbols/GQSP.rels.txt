@@ -1,0 +1,5 @@
+# Relocatable modules the UK release (GQSP) loads: the names of the .rel files in the root of the disc's files/
+# folder, one per line. The DOL names exactly these two ("/UK_m_Top2btl.rel", "/UK_m_Top2field.rel"; the file names
+# on the disc are UK_m_Top2Btl.rel and UK_m_Top2field.rel). UK_m_Top2Btl: the battle code; UK_m_Top2field: the field code.
+UK_m_Top2Btl.rel
+UK_m_Top2field.rel
