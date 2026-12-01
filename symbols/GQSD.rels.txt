@@ -1,0 +1,5 @@
+# Relocatable modules the German release (GQSD) loads: the names of the .rel files in the root of the disc's files/
+# folder, one per line. tos-prepare and scripts/regen.sh pass exactly these to the recompiler (--rel). Both discs hold the
+# same two files (same SHA-1). DE_m_Top2Btl: the battle code; DE_m_Top2field: the field code (as FR_ in GQSF).
+DE_m_Top2Btl.rel
+DE_m_Top2field.rel
