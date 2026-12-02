@@ -529,6 +529,12 @@ static void test_end_to_end() {
   CHECK_EQ(r1.exit, 0);
   CHECK(r1.has("protocol 1 tos-prepare "));
   CHECK(r1.has("release test alpha Test Game"));  // which release the discs were found to be
+  {
+    // an alpha release nobody has played gets one warning per disc saying so
+    int untested = 0;
+    for (const auto& l : r1.lines) if (l.compare(0, 5, "warn ") == 0 && l.find("nobody has played it through yet") != std::string::npos) ++untested;
+    CHECK_EQ(untested, 2);
+  }
   CHECK_EQ(Json::parse(slurp(data / "prepare.json")).get("release_id").str(), std::string("test"));
   CHECK_EQ(stage_names(r1, "ok").size(), std::size_t(5));
   CHECK_EQ(r1.lines.back().compare(0, 15, "result ready 0 "), 0);
