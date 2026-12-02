@@ -16,7 +16,7 @@ Reference: PAL French disc 1 (`GQSF`), `sys/main.dol` extracted with `torecomp-d
 2. **Guest threads.** The runtime does not run them: `OSCreateThread` only fills the structure and the scheduler calls (`OSSuspendThread`, `OSDisableScheduler`, ...) are no-ops, because the SDK's scheduler spins when nothing is runnable. A game whose logic needs its other threads (the CRI ADX audio library does) will not get past that point.
 3. **A memory card.** `CARDProbeEx` reports no card. The card functions that remain are stubs that report success without storing anything. Saves in the console's own format (a memory card image) are not implemented.
 4. **Unnamed hardware-touching SDK code**: done for the functions the game enters (#41, `docs/sdk-names.md`); four SDK names stay unnamed on purpose because their HLE cannot replace the recompiled code.
-5. **GP features**: lighting (vertex colors are used as they are), palette textures with 14-bit indices (C14X2), EFB-to-texture copies, indirect TEV stages, fog, mipmaps. The renderer is OpenGL 3.3 through SDL3 and has only been run on Linux (Mesa, AMD).
+5. **GP features**: everything the French game uses is implemented (lighting, palette textures with 14-bit indices, EFB-to-texture copies, fog, mipmaps, indirect texturing). Not implemented, and not used by the game as far as measured ("GP features the game uses" below): fog range adjustment, indirect bump alpha, the S / T-type indirect matrices. The renderer is OpenGL 3.3 through SDL3 and has only been run on Linux (Mesa, AMD).
 
 ## First boot (`src/main.cpp`, `tos_boot`)
 
@@ -115,6 +115,17 @@ Result: the first two battles, the Iselia field, the menu and the save screen wo
 | victory fanfare | `s/bgm_b010.song` | 193-205 | 3579 | 3607 | 1207 | stereo |
 
 Not covered: disc 2 areas (no save of the French release past the temple), the other releases.
+
+## GP features the game uses (issue #40)
+
+The two features the renderer lacked when #40 was opened were indirect texturing and fog range adjustment. What the game does with them, from its code and from runs (French release, `gcrecomp` `tools/feature-survey.sh`, the diagnostic bundle `summary.txt` of `docs/DEBUGGING.md`):
+
+| Feature | Game code (`main.dol`, and the REL modules) | Runs | State |
+| --- | --- | --- | --- |
+| Indirect texturing | `GXSetTevIndWarp` + `GXSetIndTexMtx` + `GXSetIndTexOrder` + `GXSetNumIndStages` are called from two places only (`0x8000BA48-0x8000BAA4`, `0x8003F454-0x8003F494`), with identical arguments: one indirect stage, TEV stage 0, ITF_8, bias on S, T and U (`IND_CMD` `0x270`), matrix 0 = `[0.5 0 0; 0 0.5 0]` with scale exponent 1 (an identity: offset = the biased bytes), no wrap, no bump alpha. No REL module calls any of the `GXSet*Ind*` functions. | The effect is a ring that expands from the character when a save loads (a 64x64 IA8 noise texture displaces a copy of the screen drawn in a quad that grows over about 30 frames). It showed in 27 of the 48 saves of the USA series loaded with the French game: the saves made in towns, dungeons, ranches and at the Tower of Salvation; in none of the saves made on the world map, nor in four others (the start of the game, the completed game, the debug room, outside Flanoir). No bundle taken during the walks that followed the loads (8 per run) listed it. | **implemented** (full matrices, formats, bias, wrap, previous-stage add, coordinate scales); bump alpha and the S / T-type matrices are not, and no draw used them |
+| Fog range adjustment (`GXSetFogRangeAdj`) | Seven call sites (six in `main.dol`: `0x80026428`, `0x80026594`, `0x80026D98`, `0x80029770`, `0x8009F4F0`, `0x80113210` in `GXInit`; one in `FR_m_Top2Btl.rel`), every one with `r3 = 0` (disabled). | No draw enabled it (`fog range adjust` never listed in any bundle; the renderer's own once-per-run line `fog range adjustment enabled` never printed in the 11 runs made after it was added). | **not implemented, unused**: the game never turns it on |
+
+Coverage of the survey: the saves of the USA series (48; `gameshark-*`, `maxdrive-*` 001-030, `usb-*`; their game code changed to `GQSF` with `card_gci --game-code`, a test aid), each loaded and walked for about 40 seconds. A run does not cover the whole game: the static call sites above are what makes "never used" a statement about all of it. Indirect texturing was compared with Dolphin (headless Software renderer, same save, same frames after the load): the ring changes the picture by about 3 % over a region of a few hundred pixels, far below the difference between the two renderers (RMSE about 30 on the same region), so the comparison does not confirm the displacement scale; the unit (offset = matrix x biased bytes x 2^exponent, in texels of the stage's texture) follows from the identity setup the game uses, and the arithmetic is pinned by `gp_decode_test` and by golden pixels in `gp_render_check`.
 
 ## SDK identification (decided: identify by signature)
 
