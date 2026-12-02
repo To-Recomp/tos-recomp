@@ -54,8 +54,8 @@ The other releases are builds of the same game (`docs/releases/<ID>.md` has the 
 | Release | Generated with |
 | --- | --- |
 | GQSS, GQSI, GQSD, GQSP | the first version of a tool of the same kind (each release's notes name it); the current tool reproduces the committed files exactly from the French files of the time (`docs/releases/<ID>.md`, "Reproducing the symbol files") |
-| GTOJ | prefix matching with neighbour offsets (its notes name it); `GTOJ.matches.tsv` has the rule per entry |
-| GQSE | `tools/sdk-identify` run with the French bodies as the reference (the later SDK of the USA build needs it); evidence per name in `symbols/GQSE.matches.tsv` |
+| GTOJ | prefix matching with neighbour offsets (its notes name it); `GTOJ.matches.tsv` has the rule per entry; the current tool reproduces every name and hand name and 17 of the 19 extra entries |
+| GQSE | `tools/sdk-identify` run with the French bodies as the reference (the later SDK of the USA build needs it); evidence per name in `symbols/GQSE.matches.tsv`; the current tool places 615 of its 624 names at the same addresses |
 
 ## 4. Finding out where the game is stuck
 
