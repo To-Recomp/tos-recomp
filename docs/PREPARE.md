@@ -59,6 +59,24 @@ The game id, maker code, disc number and version the game sees come from `sys/bo
 
 **Measured with the REL list (French, `v0.1.0`-line code, development toolkit with the system clang `-O1`, `--jobs 4`, warm page cache):** the recompiler is given the 2 modules of `GQSF.rels.txt`: 36 `.cpp` and 98,273,704 bytes of generated C++ (about 98 MB), 37 files with the harness, the same figures as before the list existed; verify 9.3 s, extract 8.8 s, recompile 0.8 s. A release that listed every `.rel` of its disc would pay for the unused ones in proportion: the USA disc has 14 modules and the rc.8 build of it generated 342 MB (120 files, 1492 s of compile) of which about 250 MB are REL code; with the list of the modules its `main.dol` opens (the French, Italian and British `main.dol` each hold the two strings `/<PREFIX>_m_top2btl.rel` and `/<PREFIX>_m_top2field.rel`, checked with `strings`) that returns to the French order of magnitude. The USA figure is to be measured once `symbols/GQSE.rels.txt` exists (not measured here).
 
+### Per-release builds
+
+Every release was built from its two discs with `tos-prepare` (development toolkit, the system compiler at `-O1`, `--jobs 4`, 16-thread desktop, one build at a time, discs on a network share except the French and Japanese ISOs, which were on a local disk, so their verify stage is faster: the stage is the time to read and hash both images). Seconds per stage, then the instance:
+
+| Release | Disc format | verify | extract | recompile | compile | whole run | `generated/` | `game/` | instance |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| GQSF France | ISO | 9.7 | 8.8 | 0.8 | 56.1 | 76 s | 41 files, 94 MB | 1573 MB | 1901 MB |
+| GQSE USA | RVZ | 24.1 | 9.9 | 0.8 | 56.8 | 91 s | 41 files, 95 MB | 1619 MB | 1949 MB |
+| GQSD Germany | ISO | 25.1 | 9.8 | 0.8 | 56.2 | 92 s | 41 files, 94 MB | 1573 MB | 1902 MB |
+| GQSI Italy | ISO | 25.5 | 8.8 | 0.8 | 56.2 | 91 s | 41 files, 94 MB | 1573 MB | 1901 MB |
+| GQSP UK | ISO | 25.4 | 8.8 | 0.8 | 56.2 | 91 s | 41 files, 94 MB | 1573 MB | 1901 MB |
+| GQSS Spain | ISO | 25.8 | 10.3 | 0.8 | 57.7 | 95 s | 41 files, 95 MB | 1573 MB | 1902 MB |
+| GTOJ Japan | ISO (unpacked from the .7z) | 9.4 | 9.1 | 0.8 | 56.7 | 76 s | 41 files, 94 MB | 1643 MB | 1972 MB |
+
+The compile stage is short because the system compiler is used and the objects of a fresh instance are not cached; the release's own Zig takes about two minutes (see "Measured" above). Each built game was then started with `bin/tos_game` and driven by gcrecomp's scripted input (`TOS_SCRIPT`, a screenshot after each step), in three runs on an empty or one-save memory card (the USA saves with the card's game code replaced by the release's, `card_gci --game-code`, a test aid): (1) a new game from a blank card, formatted by the game, to the opening classroom (`map/isa_t02`, the scene `ev/sce_001_009.afs`, Lloyd woken in the release's own language); (2) the "start at the world map" save loaded from the title menu, the world map on screen; (3) the "beginning of disc 2" save loaded, which asks for disc 2 (`change_disc.tpl`, `DVDChangeDiskAsync`) and then shows Iselia. All seven releases did all three; none printed `FATAL` or an unresolved call. The Japanese classroom frame was taken a moment before the others in the scene (the dialogue box and Raine were not on screen yet): same scene, the run's timing; what was not checked is the rest of the scene. Not checked for any release: battles from these builds, play beyond those screens, the 50 Hz mode (#45), the release's own Zig build.
+
+A release is `alpha` with `tested = false` in `dumps.toml` once all of this holds; `tos-prepare` then warns, once per disc, that nobody has played it through. A release that is not in `dumps.toml` as alpha or better gets the "has not been tested yet" warning, and an image that is not a known dump is `unsupported`. A disc given as an archive (`.7z`, `.zip`, ...) is refused with the instruction to unpack the image first: the Japanese discs are distributed as `.7z`.
+
 ### The payload and the toolchain cache
 
 The release's `tos-prepare` is the executable (about 3 MB) followed by a **payload**: the toolkit and the pinned Zig compiler, compressed (xz/LZMA2, preset 9 extreme, one stream), then a 64-byte trailer (magic, sizes, SHA-256 of the packed stream). Everything is in `prepare/src/payload.hpp`; `tos-payload attach|info|extract` (`prepare/tools/payload_tool.cpp`) adds, shows and unpacks it.

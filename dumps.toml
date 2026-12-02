@@ -47,14 +47,16 @@ content_sha1 = "a3c22ec688780cf92162953623358f18b9f515c1"
 # (USA). Every header has version 0. Unlike the French release, each has its own main.dol (all different from the
 # French one, as are all their .rel files), so every release has its own symbols/<ID>.csv, .extra_funcs.txt and
 # .rels.txt (the .rel files the game loads); tos-prepare refuses a release whose files the toolkit lacks. A release
-# stays unsupported until someone tests it.
+# is "alpha" (tested = false) once tos-prepare has built it from both discs and the built game was driven by a script
+# through a new game to the opening classroom, a save load on disc 1 and a disc-2 save with the disc change
+# (docs/PREPARE.md, "Per-release builds"); it becomes tested = true when the owner has played it.
 
 [[release]]
 id = "gqse"
 platform = "gamecube"
 region = "United States (NTSC-U)"
 title = "Tales of Symphonia (USA)"
-status = "unsupported"
+status = "alpha"         # built by tos-prepare; new game, save load and disc change driven by script; nobody has played it
 tested = false
 
 [[release.disc]]
@@ -84,7 +86,7 @@ id = "gtoj"
 platform = "gamecube"
 region = "Japan (NTSC-J)"
 title = "Tales of Symphonia (Japan)"
-status = "unsupported"
+status = "alpha"         # built by tos-prepare; new game, save load and disc change driven by script; nobody has played it
 tested = false
 
 [[release.disc]]
@@ -114,7 +116,7 @@ id = "gqsd"
 platform = "gamecube"
 region = "Germany (PAL)"
 title = "Tales of Symphonia (Germany)"
-status = "unsupported"
+status = "alpha"         # built by tos-prepare; new game, save load and disc change driven by script; nobody has played it
 tested = false
 
 [[release.disc]]
@@ -144,7 +146,7 @@ id = "gqsi"
 platform = "gamecube"
 region = "Italy (PAL)"
 title = "Tales of Symphonia (Italy)"
-status = "unsupported"
+status = "alpha"         # built by tos-prepare; new game, save load and disc change driven by script; nobody has played it
 tested = false
 
 [[release.disc]]
@@ -174,7 +176,7 @@ id = "gqsp"
 platform = "gamecube"
 region = "United Kingdom (PAL)"
 title = "Tales of Symphonia (United Kingdom)"
-status = "unsupported"
+status = "alpha"         # built by tos-prepare; new game, save load and disc change driven by script; nobody has played it
 tested = false
 
 [[release.disc]]
@@ -204,7 +206,7 @@ id = "gqss"
 platform = "gamecube"
 region = "Spain (PAL)"
 title = "Tales of Symphonia (Spain)"
-status = "unsupported"
+status = "alpha"         # built by tos-prepare; new game, save load and disc change driven by script; nobody has played it
 tested = false
 
 [[release.disc]]
