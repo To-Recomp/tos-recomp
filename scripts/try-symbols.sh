@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
     --csv) csv="$2"; shift 2 ;; --release) release="$2"; shift 2 ;; --work) work="$2"; shift 2 ;; --dol) dol="$2"; shift 2 ;;
     --files) files="$2"; shift 2 ;; --gcrecomp) gcrecomp="$2"; shift 2 ;; --script) script="$2"; shift 2 ;;
     --seconds) seconds="$2"; shift 2 ;; --skip-run) run=0; shift ;; --count-calls) count="$2"; shift 2 ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -61,7 +61,7 @@ nice -n 19 ionice -c3 "$gcrecomp/tools/run-scripted.sh" --bin "$work/build/tos_b
 grep -E '^\[hle\]|^\[gp\] [0-9]+ frames' "$work/run/run.log" | tail -60 >> "$work/summary.txt" || true
 if [ -n "$count" ]; then
   python3 "$here/scripts/count-calls.py" report "$work/calls.map" "$work/calls.bin" --csv "$csv" \
-    --csv "$here/symbols/GQSF.manual.csv" --neighbors > "$work/calls.txt"
+    --csv "$here/symbols/$release.manual.csv" --neighbors > "$work/calls.txt"
   head -70 "$work/calls.txt" >> "$work/summary.txt"
 fi
 echo "summary: $work/summary.txt"
