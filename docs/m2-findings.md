@@ -83,7 +83,7 @@ Four more root causes, none visible from where the symptom was:
 | title scene black | the GX cull mode mapped to the wrong GL face (GX screen y is down) | faces swapped (#33) |
 | VI and alarms | `sched::poll()` heuristics | real 59.94 Hz VI retrace interrupt (#27) |
 
-Result (screenshots on Linux, compared with Dolphin): after the card dialog, **LICENSED BY NINTENDO**, namco logo, **NAMCO TALES STUDIO LTD.**, the intro movie (HVQM4, played by the game's own code), then the **title screen** with the logo and the menu "Nouvelle partie / Charger partie / Configurer"; the demo movie restarts after idle. The music is audible; the title BGM has a silent right channel (the game's buffers already hold zeros), unexplained. M2 (Namco logo and title screen) is met.
+Result (screenshots on Linux, compared with Dolphin): after the card dialog, **LICENSED BY NINTENDO**, namco logo, **NAMCO TALES STUDIO LTD.**, the intro movie (HVQM4, played by the game's own code), then the **title screen** with the logo and the menu "Nouvelle partie / Charger partie / Configurer"; the demo movie restarts after idle. The music is audible. (An earlier version of this line said the title BGM had a silent right channel, unexplained: it was the sound mode and the AX mixer-control meaning, fixed in gcrecomp #37; the title, field, battle and movie audio were measured stereo afterwards, see "Right channel check" below.) M2 (Namco logo and title screen) is met.
 
 ### From the title to the first battles
 
@@ -98,7 +98,23 @@ Played by hand (`scripts/play.sh`) by the owner and replayed by script (`gcrecom
 | 15-37 fps in battle | two 512x512 C4 textures decoded 5-6 times per frame (palette conversion per texel) | palette-table decoder (#48); battles hold 59.6 fps |
 | `VIConfigure(): Tried to change mode ... forbidden` | `OSTVFormat` was never written, so `VIInit` took the VI for a cold start | the console video standard and a configured VI at boot (#49) |
 
-Result: the first two battles, the Iselia field, the menu and the save screen work (the card image validated by `tools/card-check.py`: two saves). The owner played them with no display problem and found the speed right. Not done: disc 2, the other REL-using scenes (only the Iselia battle module was exercised), the D3D11 backend, the VI clock for PAL (50 Hz mode, 59.94 Hz clock), the song's right channel on other tracks.
+Result: the first two battles, the Iselia field, the menu and the save screen work (the card image validated by `tools/card-check.py`: two saves). The owner played them with no display problem and found the speed right. Not done: disc 2, the other REL-using scenes (only the Iselia battle module was exercised), the D3D11 backend, the VI clock for PAL (50 Hz mode, 59.94 Hz clock).
+
+**Right channel check** (French release built from `v0.1.0-rc.8`, scripted runs with `GCRECOMP_DUMP_AUDIO`, `gcrecomp/tools/wav-channels.py`, windows placed with `script-clock.log`; issue #39). Every track measured is stereo (L and R RMS of the same order, L-R RMS far from zero, under 1% of samples with L == R):
+
+| Scene | File the game opened | Window (s) | L rms | R rms | L-R rms | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| intro movie | `mov/op.h4m` | 20-58 | 5424 | 6011 | 7571 | stereo |
+| title BGM | `s/bgm_etc000.song` | 62-108 | 3781 | 4409 | 1597 | stereo |
+| Iselia village BGM | `s/bgm_t001.song` | 36-98 | 2439 | 2553 | 1975 | stereo |
+| field (world map) BGM | `s/bgm_f000.song` | 36-46 | 3388 | 3382 | 1292 | stereo |
+| dungeon (temple) BGM | `s/bgm_d000.song` | 48-54 | 2333 | 2276 | 614 | stereo |
+| event BGM | `s/bgm_e001.song` | 56-80 | 2992 | 3129 | 2118 | stereo |
+| battle BGM | `s/bgm_b000.song` | 82-99 | 10640 | 9722 | 4454 | stereo |
+| boss battle BGM | `s/bgm_b006.song` | 105-187 | 8720 | 7535 | 4926 | stereo |
+| victory fanfare | `s/bgm_b010.song` | 193-205 | 3579 | 3607 | 1207 | stereo |
+
+Not covered: disc 2 areas (no save of the French release past the temple), the other releases.
 
 ## SDK identification (decided: identify by signature)
 
