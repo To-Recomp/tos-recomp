@@ -35,7 +35,7 @@ by 0x2300 to 0x2400 bytes, most bodies are equal after masking the addresses, a 
 
 ## Symbols: `symbols/GQSE.*`
 
-Made by `scripts/port-symbols.py` (read its header): the French `GQSF.csv` and `GQSF.matches.tsv` become a reference
+Made with a first version of the porting tool built on `tools/sdk-identify` (commit 1634f68 of PR #61; the repository keeps one tool today, `scripts/port-symbols.py`, see `docs/DEVELOPING.md`): the French `GQSF.csv` and `GQSF.matches.tsv` become a reference
 for `tools/sdk-identify` (the French function bodies, with the names that were verified on the running French game),
 which is run against the USA `main.dol`. Names that sdk-identify leaves out of its CSV (one-instruction leaves such as
 `OSGetArenaHi`, only one reference) are kept when the match is an in-order alignment with a verified start, and
@@ -57,7 +57,7 @@ unique exact-word hits place the rest.
   `/US_r_top2btl.rel` and `/US_r_top2field.rel`, the French one `/FR_m_top2btl.rel` and `/FR_m_top2field.rel`: the other
   twelve `.rel` files on the disc are never opened by this DOL, so `tos-prepare` compiles 2 modules, not 14 (#48).
 
-`tests/port-symbols-test.py` tests the script on synthetic code.
+`GQSE.matches.tsv` is the evidence of that run; the one tool of the repository aligns the masked instruction words instead and does not write it.
 
 ## Experiment (what runs)
 
