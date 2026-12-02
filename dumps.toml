@@ -44,9 +44,10 @@ content_sha1 = "a3c22ec688780cf92162953623358f18b9f515c1"
 
 # The releases below come from Redump (serial, entry, size, whole-image SHA-1); their content_sha1 were computed
 # (scripts/disc-hashes.sh) from images whose whole-image SHA-1 equals the Redump one, read as ISO, 7z (Japan) and RVZ
-# (USA). Every header has version 0. None has symbols or a recompile: unlike the French release, each has its own
-# main.dol (all different from the French one, as are all their .rel files), so the code and symbols of this build
-# (GQSF) do not apply to them. They stay unsupported until someone tests them.
+# (USA). Every header has version 0. Unlike the French release, each has its own main.dol (all different from the
+# French one, as are all their .rel files), so every release has its own symbols/<ID>.csv, .extra_funcs.txt and
+# .rels.txt (the .rel files the game loads); tos-prepare refuses a release whose files the toolkit lacks. A release
+# stays unsupported until someone tests it.
 
 [[release]]
 id = "gqse"

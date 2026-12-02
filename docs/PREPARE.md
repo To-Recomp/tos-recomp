@@ -38,7 +38,26 @@ tos-prepare --data DIR --check           exit 0 if DIR is up to date for this pr
 
 ### Toolkit
 
-Everything the program needs that is ours (so it can be shipped; nothing is game-derived) lives in the **toolkit** folder described by `toolkit.json`: `bin/gcrecomp_recompiler`, `lib/libgcrecomp_*.a`, `include/gcrecomp/` (what the generated code includes), `src/main.cpp` (the boot harness), `dumps.toml`, `symbols/`, and the link line, compiler flags, how to start the game and the disk estimates. `scripts/make-toolkit.sh --gcrecomp ../gcrecomp --out DIR` builds one (1.9 MB). The recompiler and the runtime libraries are prebuilt on our side, so the player's machine only compiles the generated code (36 files) plus the harness. A release's `tos-prepare` carries the toolkit inside itself (next section); `--toolkit DIR` replaces it with a folder (development), and without a payload the program looks in `<exe dir>/toolkit`, `<exe dir>/../share/tos-recomp/toolkit` and `<exe dir>/../toolkit`.
+Everything the program needs that is ours (so it can be shipped; nothing is game-derived) lives in the **toolkit** folder described by `toolkit.json`: `bin/gcrecomp_recompiler`, `lib/libgcrecomp_*.a`, `include/gcrecomp/` (what the generated code includes), `src/main.cpp` (the boot harness), `dumps.toml`, `symbols/` (the files of every release, see "Releases" below), and the link line, compiler flags, how to start the game and the disk estimates. `scripts/make-toolkit.sh --gcrecomp ../gcrecomp --out DIR` builds one (1.9 MB). The recompiler and the runtime libraries are prebuilt on our side, so the player's machine only compiles the generated code (36 files for the French release) plus the harness. A release's `tos-prepare` carries the toolkit inside itself (next section); `--toolkit DIR` replaces it with a folder (development), and without a payload the program looks in `<exe dir>/toolkit`, `<exe dir>/../share/tos-recomp/toolkit` and `<exe dir>/../toolkit`.
+
+### Releases
+
+The toolkit ships the symbol files of every release, and `tos-prepare` takes those of the release it identified from the discs: the game id of the disc's entry in `dumps.toml` (`GQSF`, `GQSE`, `GTOJ`, `GQSD`, `GQSI`, `GQSP`, `GQSS`) names them, in `toolkit/symbols/`:
+
+| File | Content | Needed |
+| --- | --- | --- |
+| `<ID>.csv` | `addr,name` of the SDK functions in this release's `main.dol` (`--csv`) | yes |
+| `<ID>.extra_funcs.txt` | function entries reached only through pointers (`--extra-funcs`) | yes |
+| `<ID>.rels.txt` | the `.rel` files the game loads, one name per line (in the root of the disc's `files/`, `#` comments): exactly what is passed to `--rel` | yes (a game that loads no module has a file with comments only) |
+| `<ID>.manual.csv` | names set by hand, with their evidence (already merged into the CSV; for the developers, not read) | no |
+
+The addresses are those of that release's own `main.dol` (every release has its own, and its own `.rel` files), so another release's files never apply. A release that lacks one of the three needed files is **refused in the `verify` stage** (exit 3, "has no symbols in this toolkit (missing ...)"), before any disc is copied: the build would translate the wrong code. A `.rel` named by the list that the disc does not have is refused there too. The release's status in `dumps.toml` is independent: a release with symbols but `unsupported` still warns that it has not been tested.
+
+**The REL list** (`<ID>.rels.txt`): the recompiler translates each module it is given into code the runtime serves when the game links that module (`gcrecomp/docs/REL_MODULES.md`); the DOL names the file it loads (`DVDOpen` of `/FR_m_top2btl.rel`: the disc lookup ignores case) and a disc holds more `.rel` files than a game loads (the variant prefixes `US_`, `m_`, `r_`, `D`: the USA disc has 14, French has 2). Translating a module nobody loads costs compile time for nothing (the French modules are about 60 MB of the 98 MB of C++; the USA ones are 28 MB each). The list is what the release's `main.dol` opens: `strings main.dol | grep -i '\.rel'` shows the names, and a run through the field and a battle logs the `[DVD] Open: ... .rel` lines. If the game links a module that was not translated, the runtime stops (`[FATAL] the game runs code of a REL module that has no recompiled code ...`) and names the `.rel` files it opened last and the list to add the file to: nothing is left to a silent `Unresolved call`.
+
+The game id, maker code, disc number and version the game sees come from `sys/boot.bin` of the instance when `tos_boot` starts (also the card's game code); the entry point comes from the DOL header. Nothing in the harness is specific to one release.
+
+**Measured with the REL list (French, `v0.1.0`-line code, development toolkit with the system clang `-O1`, `--jobs 4`, warm page cache):** the recompiler is given the 2 modules of `GQSF.rels.txt`: 36 `.cpp` and 98,273,704 bytes of generated C++ (about 98 MB), 37 files with the harness, the same figures as before the list existed; verify 9.3 s, extract 8.8 s, recompile 0.8 s. A release that listed every `.rel` of its disc would pay for the unused ones in proportion: the USA disc has 14 modules and the rc.8 build of it generated 342 MB (120 files, 1492 s of compile) of which about 250 MB are REL code; with the list of the modules its `main.dol` opens (the French, Italian and British `main.dol` each hold the two strings `/<PREFIX>_m_top2btl.rel` and `/<PREFIX>_m_top2field.rel`, checked with `strings`) that returns to the French order of magnitude. The USA figure is to be measured once `symbols/GQSE.rels.txt` exists (not measured here).
 
 ### The payload and the toolchain cache
 
@@ -128,7 +147,7 @@ Each stage records `input` = a hash of what its result depends on:
 
 - verify: dumps.toml + each disc's path, size, mtime (without discs: the recorded result stands);
 - extract: the two `content_sha1`s + the layout version;
-- recompile: DOL SHA-1, RELs SHA-1, both symbol files, the recompiler binary, project name;
+- recompile: DOL SHA-1, SHA-1 of the RELs of the release's list (not of the other `.rel` files), the release's CSV, extra functions list and REL list, the recompiler binary, project name;
 - compile: compiler id (`--version` + `-dumpmachine`), flags, **toolkit hash** (toolkit.json, libraries, harness source, all headers), and the hash of the generated files. Inside the stage each object is cached by `sha1(compiler, flags, toolkit hash, generated headers, source)`: a changed symbol that changes 3 of 36 files recompiles 3 files. Unused objects are deleted after a successful link.
 
 A stage is skipped when `--resume` is given, its record is `done` with the same hash and its outputs exist (`game/manifest.tsv` files with sizes, `generated/generated.tsv`, the executable). A stage that reruns and produces the same bytes does not invalidate the next one. `--check` evaluates the same rule without running anything: this is what a launcher update uses to show `needs rebuild` (exit 10 + one `check <stage> up-to-date|stale` line each).
@@ -150,7 +169,7 @@ Consistent with `launcher/docs/library.md`: the launcher's instance has `instanc
   .prepare.lock
 ```
 
-`prepare.json` has what the launcher needs: `state`; `release_id`, `release` (title) and `status` of the release the discs were found to be; per-stage `status/input/seconds/info`; `discs` (disc number, level `redump-verified|compatible|unverified`, status `stable|beta|alpha|unsupported` (the release's own; `unsupported` for an image that is not a known dump), content_sha1); `versions` (`gcrecomp`, `tos_recomp` commits from the toolkit, `toolkit_sha1`, `symbols_sha1`, `recompiler_sha1`, `compiler`, `tos_prepare`); `run` (`exe`, `args`, `env`, `unlimited_stack`, relative to `{data}`); `paths`. The launcher's `needs rebuild` is `tos-prepare --check` (or comparing `versions` with the new release); the launcher's `prepare.keeps_copy` is `game/`.
+`prepare.json` has what the launcher needs: `state`; `game_id` (the release's four letters), `release_id`, `release` (title) and `status` of the release the discs were found to be; per-stage `status/input/seconds/info`; `discs` (disc number, level `redump-verified|compatible|unverified`, status `stable|beta|alpha|unsupported` (the release's own; `unsupported` for an image that is not a known dump), content_sha1); `versions` (`gcrecomp`, `tos_recomp` commits from the toolkit, `toolkit_sha1`, `symbols_sha1`, `recompiler_sha1`, `compiler`, `tos_prepare`); `run` (`exe`, `args`, `env`, `unlimited_stack`, relative to `{data}`); `paths`. The launcher's `needs rebuild` is `tos-prepare --check` (or comparing `versions` with the new release); the launcher's `prepare.keeps_copy` is `game/`.
 
 Start line the launcher should use (relative to `{data}`; `unlimited_stack` means `ulimit -s unlimited`, which `scripts/run.sh` also does): `bin/tos_boot game/sys/main.dol game/files 86400` with `GCRECOMP_CARD_IMAGE=saves/card-a.raw`. The harness's third argument is a number of seconds, there is no "forever" yet (an open point: the harness is a development tool, the final game executable is a later step).
 
