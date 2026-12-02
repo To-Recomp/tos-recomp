@@ -1,0 +1,29 @@
+# Tales of Symphonia (GTOJ, Japanese): load the second save of the card (list slot 3) from the title menu and press A on whatever follows.
+# Inputs only, no game data. Run with gcrecomp's tools/run-scripted.sh --card-in CARD (a card that holds two saves of code
+# GTOJ, see docs/release-gtoj.md), --seconds 170, --shot-every 200. Slot A of the card.
+#
+# Differs from gcrecomp's tos-load-save.txt: the second list entry is taken (`press D`), and the end does not wait for the field
+# archive d.d (it is opened by the boot before the title, so the wait is satisfied at once): it waits a fixed time and answers
+# the dialogs that follow (a clear-data message, or the disc-change request when the save belongs to the other disc).
+wait-file mov/op.h4m timeout=120
+press S                                           # START skips the opening movie
+wait-file title.tpl timeout=30
+wait 500
+press D; wait 30                                  # second title entry: load
+press A; wait 150                                 # load
+press A; wait 100                                 # slot A: the list of saves
+press D; wait 30                                  # slot 2 of the list is empty with the card of docs/release-gtoj.md
+press D; wait 30                                  # the second save, in slot 3
+press A; wait 100                                 # confirmation dialog
+shot load-confirm
+press A                                           # yes
+wait 600
+shot after-load
+press A; wait 200
+shot after-a1
+press A; wait 200
+shot after-a2
+press A; wait 300
+shot after-a3
+press A; wait 300
+shot after-a4

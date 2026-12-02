@@ -1,0 +1,25 @@
+# Tales of Symphonia (GTOJ, Japanese): load the second save of the card (list slot 3: the world map, an 84-hour save of the
+# card of docs/release-gtoj.md), walk on the world map until a random battle starts, fight with A. Inputs only, no game data.
+# run-scripted.sh --card-in CARD --seconds 560 --shot-every 400. Slot A of the card.
+wait-file mov/op.h4m timeout=120
+press S                                           # START skips the opening movie
+wait-file title.tpl timeout=30
+wait 500
+press D; wait 30                                  # load
+press A; wait 150
+press A; wait 100                                 # slot A: the list of saves
+press D; wait 30                                  # slot 2 of the list is empty
+press D; wait 30                                  # slot 3
+press A; wait 100                                 # confirmation dialog
+press A                                           # yes
+wait-file r_top2field.rel timeout=60              # the world map loads
+wait 400
+shot field-start
+stick-until-file BTL/BTLlloyd.cab up right up left down right down left every=200 timeout=600   # walk in a square until a battle loads
+shot battle-start
+wait 500
+shot battle-hud
+press-until-file s/bgm_zzzz.song A every=15 hold=5 timeout=40                   # attack for 40 s (the file never exists)
+shot battle-attack
+wait 300
+shot battle-after
