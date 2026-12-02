@@ -49,6 +49,8 @@ void Reporter::set_stage(const std::string& stage, int index, int count, const s
   base_ = base;
   span_ = span;
   bucket_ = -1;
+  last_done_ = 0;
+  last_total_ = 0;
   line("stage-start " + stage + " " + std::to_string(index) + "/" + std::to_string(count) + " " + one_line(title));
   char buf[32];
   std::snprintf(buf, sizeof buf, "%.3f", base);
@@ -59,6 +61,11 @@ void Reporter::stage_progress(std::uint64_t done, std::uint64_t total, const std
   std::lock_guard<std::mutex> lock(mu_);
   if (total == 0) return;
   if (done > total) done = total;
+  // Workers report their own running totals and reach this lock in any order: a report older than one already
+  // written must not move the bar back.
+  if (total == last_total_ && done < last_done_) done = last_done_;
+  last_done_ = done;
+  last_total_ = total;
   // At most one line per percent of the stage, and always the last one.
   const long bucket = static_cast<long>(done * 100 / total);
   if (bucket == bucket_ && done != total) return;

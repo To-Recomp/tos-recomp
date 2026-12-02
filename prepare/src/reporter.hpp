@@ -48,6 +48,7 @@ class Reporter {
   std::string stage_;
   double base_ = 0, span_ = 0;
   long bucket_ = -1;
+  std::uint64_t last_done_ = 0, last_total_ = 0;  // the newest stage-progress, to keep the bar from going back
 };
 
 }  // namespace prep
