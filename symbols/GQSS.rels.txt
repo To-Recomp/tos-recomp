@@ -1,0 +1,6 @@
+# Relocatable modules the Spanish release (GQSS) loads: the names of the .rel files in the root of the disc's files/
+# folder, one per line. tos-prepare and scripts/regen.sh pass exactly these to the recompiler (--rel); a .rel of the disc
+# that is not listed is not translated. ES_m_Top2Btl: the battle code; ES_m_Top2field: the field code. These are the only
+# two .rel files on either disc (the same pair the French release has, with the ES_ prefix).
+ES_m_Top2Btl.rel
+ES_m_Top2field.rel
