@@ -38,7 +38,7 @@ tos-prepare --data DIR --check           exit 0 if DIR is up to date for this pr
 
 ### Toolkit
 
-Everything the program needs that is ours (so it can be shipped; nothing is game-derived) lives in the **toolkit** folder described by `toolkit.json`: `bin/gcrecomp_recompiler`, `lib/libgcrecomp_*.a`, `include/gcrecomp/` (what the generated code includes), `src/main.cpp` (the boot harness), `dumps.toml`, `symbols/` (the files of every release, see "Releases" below), and the link line, compiler flags, how to start the game and the disk estimates. `scripts/make-toolkit.sh --gcrecomp ../gcrecomp --out DIR` builds one (1.9 MB). The recompiler and the runtime libraries are prebuilt on our side, so the player's machine only compiles the generated code (36 files for the French release) plus the harness. A release's `tos-prepare` carries the toolkit inside itself (next section); `--toolkit DIR` replaces it with a folder (development), and without a payload the program looks in `<exe dir>/toolkit`, `<exe dir>/../share/tos-recomp/toolkit` and `<exe dir>/../toolkit`.
+Everything the program needs that is ours (so it can be shipped; nothing is game-derived) lives in the **toolkit** folder described by `toolkit.json`: `bin/gcrecomp_recompiler`, `lib/libgcrecomp_*.a`, `include/gcrecomp/` (what the generated code includes), `src/game_main.cpp` and `src/boot.hpp` (the game's `main`; the boot harness `src/main.cpp` is for development and is not shipped), `dumps.toml`, `symbols/` (the files of every release, see "Releases" below), and the link line, compiler flags, how to start the game and the disk estimates. `scripts/make-toolkit.sh --gcrecomp ../gcrecomp --out DIR` builds one (1.9 MB). The recompiler and the runtime libraries are prebuilt on our side, so the player's machine only compiles the generated code (36 files for the French release) plus the harness. A release's `tos-prepare` carries the toolkit inside itself (next section); `--toolkit DIR` replaces it with a folder (development), and without a payload the program looks in `<exe dir>/toolkit`, `<exe dir>/../share/tos-recomp/toolkit` and `<exe dir>/../toolkit`.
 
 ### Releases
 
@@ -55,7 +55,7 @@ The addresses are those of that release's own `main.dol` (every release has its 
 
 **The REL list** (`<ID>.rels.txt`): the recompiler translates each module it is given into code the runtime serves when the game links that module (`gcrecomp/docs/REL_MODULES.md`); the DOL names the file it loads (`DVDOpen` of `/FR_m_top2btl.rel`: the disc lookup ignores case) and a disc holds more `.rel` files than a game loads (the variant prefixes `US_`, `m_`, `r_`, `D`: the USA disc has 14, French has 2). Translating a module nobody loads costs compile time for nothing (the French modules are about 60 MB of the 98 MB of C++; the USA ones are 28 MB each). The list is what the release's `main.dol` opens: `strings main.dol | grep -i '\.rel'` shows the names, and a run through the field and a battle logs the `[DVD] Open: ... .rel` lines. If the game links a module that was not translated, the runtime stops (`[FATAL] the game runs code of a REL module that has no recompiled code ...`) and names the `.rel` files it opened last and the list to add the file to: nothing is left to a silent `Unresolved call`.
 
-The game id, maker code, disc number and version the game sees come from `sys/boot.bin` of the instance when `tos_boot` starts (also the card's game code); the entry point comes from the DOL header. Nothing in the harness is specific to one release.
+The game id, maker code, disc number and version the game sees come from `sys/boot.bin` of the instance when the game starts (also the card's game code); the entry point comes from the DOL header. Nothing in the harness is specific to one release.
 
 **Measured with the REL list (French, `v0.1.0`-line code, development toolkit with the system clang `-O1`, `--jobs 4`, warm page cache):** the recompiler is given the 2 modules of `GQSF.rels.txt`: 36 `.cpp` and 98,273,704 bytes of generated C++ (about 98 MB), 37 files with the harness, the same figures as before the list existed; verify 9.3 s, extract 8.8 s, recompile 0.8 s. A release that listed every `.rel` of its disc would pay for the unused ones in proportion: the USA disc has 14 modules and the rc.8 build of it generated 342 MB (120 files, 1492 s of compile) of which about 250 MB are REL code; with the list of the modules its `main.dol` opens (the French, Italian and British `main.dol` each hold the two strings `/<PREFIX>_m_top2btl.rel` and `/<PREFIX>_m_top2field.rel`, checked with `strings`) that returns to the French order of magnitude. The USA figure is to be measured once `symbols/GQSE.rels.txt` exists (not measured here).
 
@@ -79,7 +79,7 @@ The same program, the same stages, the same protocol and exit codes; the platfor
 - **One run per instance** is an exclusive open of `<data>/.prepare.lock` (share mode 0): a second `tos-prepare` gets exit 9; Windows releases it when the process ends, however it ends.
 - **Memory and cores** come from `GlobalMemoryStatusEx` (available physical memory) and `hardware_concurrency`, for the `--jobs` default.
 - **Text and paths**: the command line is read from the wide command line and converted to UTF-8, every path that crosses a process boundary (protocol lines, compiler command lines, `toolkit.json`) is UTF-8, console output is switched to UTF-8 and stdout is binary (lines end in `\n` as on Linux). Extraction goes through `common`'s extended-length (`\\?\`) paths, so names over 260 characters work there; the paths `tos-prepare` itself builds under the data folder (compiler command lines) are ordinary paths, so a data folder deep enough to push them over 260 characters is not supported (**not tested**).
-- **Programs** are found on `PATH` with or without `.exe`; the game executable is `bin\tos_boot.exe`.
+- **Programs** are found on `PATH` with or without `.exe`; the game executable is `bin\tos_game.exe`.
 - **The compiler** is the Zig the Windows release carries in its payload (`toolkit.json` lists `{root}/toolchain/zig/zig c++ -target x86_64-windows-gnu`), so a Windows player installs nothing and needs no administrator rights: Zig is unpacked into `%LOCALAPPDATA%\tos-recomp\<id>\toolchain\zig` and writes only to its cache. `tos-prepare` points that cache (`ZIG_GLOBAL_CACHE_DIR`) at `<data>\build\zig-cache`, unless the variable is already set, so Zig's C++ library for the target (built from source by Zig on the first compile) is removed with the instance. `--compiler` still overrides.
 - **Linking**: the game executable is linked statically against the toolkit's libraries (gcrecomp plus the settings overlay (To-Recomp/overlay: `libtorecomp_overlay.a`, `libtorecomp_overlay_core.a` and Dear ImGui `libtorecomp_imgui.a`), which only need to be linked: the player's compile uses no ImGui header; SDL3 built from source with Zig) and the Windows import libraries Zig supplies, with a 512 MB stack reservation (`-Wl,--stack,536870912` in `toolkit.json`; the Windows counterpart of `ulimit -s unlimited` in `tos-start`: Windows applies it to the main thread and to every thread the game starts, and only touched pages are committed).
 
@@ -90,7 +90,7 @@ The same program, the same stages, the same protocol and exit codes; the platfor
 | 1 | `verify` | `common`'s `identify` against `dumps.toml` for each disc: **Redump verified** or **Compatible**; both discs of the release present, no duplicate. | yes |
 | 2 | `extract` | Extracts disc 1 completely and the files only disc 2 has, into `game/`; each extraction is hashed and refused if it does not match the database. | yes |
 | 3 | `recompile` | `gcrecomp_recompiler main.dol --csv --extra-funcs --rel ... --output generated --project tos`, as `scripts/regen.sh` does (0.5 s). | no |
-| 4 | `compile` | Compiles `generated/*.cpp` and the harness with the C++ compiler (object cache keyed by content), links with the runtime libraries into `bin/tos_boot`. | no |
+| 4 | `compile` | Compiles `generated/*.cpp` and the game's `main` with the C++ compiler (object cache keyed by content), links with the runtime libraries into `bin/tos_game`. | no |
 | 5 | `finalize` | Creates `saves/ config/ logs/`, writes the versions and the way to start the game into `prepare.json`. | no |
 
 A release run has a stage 0 before these, `toolchain` (unpacking the payload, see above), numbered 1 of 6; the stages above are then 2/6 to 6/6.
@@ -162,7 +162,7 @@ Consistent with `launcher/docs/library.md`: the launcher's instance has `instanc
   game/            KEPT. sys/ (disc 1) + files/ (merged) + paths.tsv + manifest.tsv. Rebuilds start here.
   generated/       cache, deletable (regenerated in 0.5 s from game/): the 98 MB of C++
   build/obj/       cache, deletable: objects keyed by content (75-139 MB), makes the next build incremental
-  bin/tos_boot     the game executable
+  bin/tos_game     the game executable
   saves/           memory card image (card-a.raw): the console's own format, nothing else
   config/          reserved for the settings the launcher edits (settings-manifest)
   logs/prepare.log appended per run, rotated at 4 MB (the launcher also keeps its own prepare.log from stdout)
@@ -171,7 +171,7 @@ Consistent with `launcher/docs/library.md`: the launcher's instance has `instanc
 
 `prepare.json` has what the launcher needs: `state`; `game_id` (the release's four letters), `release_id`, `release` (title) and `status` of the release the discs were found to be; per-stage `status/input/seconds/info`; `discs` (disc number, level `redump-verified|compatible|unverified`, status `stable|beta|alpha|unsupported` (the release's own; `unsupported` for an image that is not a known dump), content_sha1); `versions` (`gcrecomp`, `tos_recomp` commits from the toolkit, `toolkit_sha1`, `symbols_sha1`, `recompiler_sha1`, `compiler`, `tos_prepare`); `run` (`exe`, `args`, `env`, `unlimited_stack`, relative to `{data}`); `paths`. The launcher's `needs rebuild` is `tos-prepare --check` (or comparing `versions` with the new release); the launcher's `prepare.keeps_copy` is `game/`.
 
-Start line the launcher should use (relative to `{data}`; `unlimited_stack` means `ulimit -s unlimited`, which `scripts/run.sh` also does): `bin/tos_boot game/sys/main.dol game/files 86400` with `GCRECOMP_CARD_IMAGE=saves/card-a.raw`. The harness's third argument is a number of seconds, there is no "forever" yet (an open point: the harness is a development tool, the final game executable is a later step).
+Start line the launcher should use (relative to `{data}`; `unlimited_stack` means `ulimit -s unlimited`, which `scripts/run.sh` also does): `bin/tos_game game/sys/main.dol game/files` with `GCRECOMP_CARD_IMAGE=saves/card-a.raw`. The game runs until the player closes the window or quits from the in-game menu (exit code 0), prints no watchdog or `[boot]` lines (only the reason when it cannot start; the runtime library's own log lines are still written to stdout) and needs a window: without a display it exits 1, unless `TOS_HEADLESS=1` (tests). The debug harness `tos_boot` (`src/main.cpp`, built by this repository's CMake, takes a number of seconds) is not part of an instance.
 
 ## 3. The compiler question
 
@@ -237,7 +237,6 @@ One compiler process needs 0.6 GB (clang) to 1.2 GB (gcc) or 1.4 GB (Zig with `-
 - Platforms: Linux x86_64 (SteamOS included: same archive, glibc 2.35 or later for `tos-prepare` itself, 2.31 for the game) and Windows x86_64. macOS is not done. Linux on ARM is not built. The Windows port is verified by the unit tests on a Windows runner (MSVC build) and, for the whole pipeline with real Zig, by the release workflow's smoke test; **nobody has yet run the real game on real Windows hardware**.
 - Launcher integration: the launcher's `prepare` command can be `tos-prepare {input:disc1} {input:disc2} --data {data} --cancel-file ...`; the `keeps_copy` rebuild is `tos-prepare --data {data} --resume` (no discs). Not wired here.
 - `gcrecomp` looks game files up by their disc name and ignores `paths.tsv`; names that `common` has to rename on Windows would not be found (a `warn` is printed when any was renamed). On the TOS discs on Linux every path is unchanged.
-- The harness `tos_boot` is the boot/debug harness (stops after N seconds, prints watchdog lines). A final game executable needs its own `main.cpp`.
 - `common`'s `extract` always writes a whole disc, hence disc 2 is staged and merged (1.4 GB extra at the peak). A filter in `common` would avoid it.
 - Disc 2 merged tree acceptance by the game: untested.
 
@@ -254,6 +253,6 @@ First end-to-end run of the published Linux archive (`v0.1.0-rc.7`, nothing inst
 | compile (37 files, Zig `-O1 -g0`, link included) | 123.6 s |
 | finalize | 0.2 s |
 
-The instance is 2.1 GB. `--check` says every stage is up to date and `--resume` skips all six in 0.26 s without the discs. The built `tos_boot` ran 75 s: 4496 frames presented, no unknown GP command, the game's memory-card dialog on screen.
+The instance is 2.1 GB. `--check` says every stage is up to date and `--resume` skips all six in 0.26 s without the discs. The built harness `tos_boot` ran 75 s: 4496 frames presented, no unknown GP command, the game's memory-card dialog on screen.
 
 Still pending, tracked in To-Recomp/tos-recomp issues #42 (Windows and Steam Deck), #43 (build speed of `-O0`/`-Og`/`-O1` on slow machines, `--funcs-per-file` balance, symbol-change file count) and #44 (follow-ups above).
