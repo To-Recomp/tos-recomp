@@ -37,6 +37,26 @@ addresses. `GQSI.rels.txt` lists the two modules above.
 The extra entries are the French ones moved: the game's pointer-reached callbacks are the same code. Entries a
 run of the Italian game finds beyond them are added with `scripts/add-unresolved.sh --extra-funcs`.
 
+## What ran (experiment, game id patched locally)
+
+`tos_boot` of this repository reads the game id from constants (#47), so the run used an out-of-git copy of
+`src/main.cpp` with `GQSI`, the lists above, both `IT_m_*` modules passed to `--rel`, and the Italian disc 1 files.
+The runtime then reports `Game ID: GQSIAF`. Observed, with `gcrecomp/tools/run-scripted.sh`:
+
+- `tos-new-game.txt` (190 s): intro movie, title, new game, the classroom of Iselia with Italian text ("Lloyd: Ahi! Ahi!"),
+  `map/isa_t02` opened at frame 6629 (French: about 6740). No `Unresolved call`, no `OSPanic`, 0 unknown GP commands.
+- `tos-load-save.txt` with a card holding `maxdrive-9011` (a USA save) imported with `--game-code GQSI`: the game lists
+  and loads it; the save point scene is drawn with the Italian "Salva" prompt.
+- The same with `usb-6826-beginning-of-disc-2` (a disc 2 save): the game opens `change_disc.tpl`, then `map/isa_i06.bin`,
+  and draws the Iselia save point with no panic: the `DVDChangeDiskAsync` replacement (`0x8010456C` in this release, see `GQSI.manual.csv`) works as in the French release.
+- A story event of disc 2 (Zelos at the village arch) runs with Italian dialogue.
+
+Not exercised: the field map and a battle (`IT_m_Top2field.rel`, `IT_m_Top2Btl.rel` never opened). `tos-battle.txt` needs
+an early-game save made at the Iselia memorial circle, which the available saves do not provide (the disc 2 save is at
+another story point: the village exit starts an event instead of the field), and a random battle from the Vindheim save
+did not start within 300 s. The two REL modules were compiled and linked into the harness without error.
+Other tests of the tool scripts: `tos-village-to-field.txt` waits for `FR_m_top2field.rel`; an Italian run needs `IT_m_top2field.rel`.
+
 ## Save cards for testing
 
 The Italian disc has no save of its own. A card with a save of another release and the Italian game code is a test
