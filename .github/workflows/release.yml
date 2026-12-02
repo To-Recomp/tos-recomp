@@ -131,8 +131,8 @@ jobs:
       # The same executables, checked on the build machine (which has binutils): only the C library, no glibc newer than 2.31.
       - name: Check the game executable the smoke test built
         run: |
-          for g in smoke-work/*/data/bin/tos_boot; do echo "== $g"; tos-recomp/tests/check-linux-game.sh "$g" --glibc 2.31; done
-          ls -l smoke-work/*/data/bin/tos_boot
+          for g in smoke-work/*/data/bin/tos_game; do echo "== $g"; tos-recomp/tests/check-linux-game.sh "$g" --glibc 2.31; done
+          ls -l smoke-work/*/data/bin/tos_game
 
       - name: Sizes and timings
         run: |
@@ -245,7 +245,7 @@ jobs:
           d="$(mktemp -d)"
           # No disc and an empty cache: --check unpacks the payload, then says the instance is not prepared yet (exit 10).
           LOCALAPPDATA="$(cygpath -m "$d")" "$p/tos-prepare.exe" --data "$(cygpath -m "$d/data")" --check || test $? = 10
-          python -c "import json,sys;m=json.load(open(sys.argv[1]));assert m['start']['program']==['tos-start.exe'] and m['prepare']['program']==['tos-prepare.exe'] and m['prepare']['done']==['{data}/bin/tos_boot.exe']" "$p/recomplauncher.json"
+          python -c "import json,sys;m=json.load(open(sys.argv[1]));assert m['start']['program']==['tos-start.exe'] and m['prepare']['program']==['tos-prepare.exe'] and m['prepare']['done']==['{data}/bin/tos_game.exe']" "$p/recomplauncher.json"
           test -f "$p/tos-start.exe" && test -f "$p/LICENSE" && test -f "$p/THIRD-PARTY-NOTICES.txt"
           for f in Zig-LICENSE.txt LLVM-libcxx-LICENSE.txt SDL3-LICENSE.txt ImGui-LICENSE.txt nlohmann-json-LICENSE.txt overlay-LICENSE.txt OverlayFont-OFL.txt gcrecomp-LICENSE.txt mingw-w64-COPYING.txt zlib-copyright.txt; do test -f "$p/licenses/$f" || { echo "missing licenses/$f"; exit 1; }; done
           # tos-prepare.exe must not need the Visual C++ runtime or any codec DLL.

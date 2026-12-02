@@ -110,7 +110,7 @@ if [ "$with_zig" = 1 ]; then
   cp "$build/_deps/sdl3-src/LICENSE.txt" "$out/licenses/SDL3-LICENSE.txt"
 fi
 cp -r "$gcrecomp/include/gcrecomp" "$out/include/"
-cp "$here/src/main.cpp" "$out/src/main.cpp"
+cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$out/src/"
 cp "$here/dumps.toml" "$out/dumps.toml"
 # Every release the repository has symbols for: <ID>.csv, <ID>.manual.csv, <ID>.extra_funcs.txt, <ID>.rels.txt (names and
 # addresses, no game data). tos-prepare picks the files of the release it identifies from the discs.
@@ -148,7 +148,7 @@ tk = {
     "symbols": {"dir": "symbols"},
     "build": {
         "include": ["include"],
-        "sources": ["src/main.cpp"],
+        "sources": ["src/game_main.cpp"],
         "std": "gnu++20",
         # Zig's clang writes debug information unless told not to: -g0 makes the objects of the real game 6 times
         # smaller (15.7 MB instead of 94 MB for the biggest file) and the compiler 45% leaner (1.4 GB instead of 2.6 GB).
@@ -160,12 +160,11 @@ tk = {
         # bundled Zig and refuses $CXX: the libraries above are built with Zig's libc++.
         "compilers": ["{root}/toolchain/zig/zig c++ -target " + target] if windows or linux_zig else ["clang++", "g++", "c++"],
         "compiler_env": not (windows or linux_zig),
-        "executable": "tos_boot" + (".exe" if windows else ""),
+        "executable": "tos_game" + (".exe" if windows else ""),
     },
-    # How to start the game, relative to the instance folder. The harness takes <main.dol> <files> <seconds>;
-    # 0 is not "forever" in the harness yet, see docs/PREPARE.md (open points).
+    # How to start the game, relative to the instance folder: <main.dol> <files>. It runs until the player quits.
     "run": {
-        "args": ["game/sys/main.dol", "game/files", "86400"],
+        "args": ["game/sys/main.dol", "game/files"],
         "env": {"GCRECOMP_CARD_IMAGE": "saves/card-a.raw"},
         "unlimited_stack": not windows,
     },
