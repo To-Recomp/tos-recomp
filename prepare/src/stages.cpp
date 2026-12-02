@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -53,6 +54,22 @@ std::string effective_status(const torecomp::Identification& id) {
 
 // ---------------------------------------------------------------------------------------------
 // verify
+
+// The name of the archive format when `path` is a compressed archive (the discs of some releases are distributed as
+// .7z or .zip): the disc reader would only say "not a GameCube disc image".
+static std::string archive_format(const fs::path& path) {
+  char m[8] = {};
+  std::ifstream in(path, std::ios::binary);
+  if (!in.read(m, sizeof m) && in.gcount() < 6) return {};
+  const auto is = [&](const char* magic, std::size_t n) { return std::memcmp(m, magic, n) == 0; };
+  if (is("7z\xBC\xAF\x27\x1C", 6)) return "7z";
+  if (is("PK\x03\x04", 4) || is("PK\x05\x06", 4)) return "zip";
+  if (is("Rar!\x1A\x07", 6)) return "rar";
+  if (is("\x1F\x8B", 2)) return "gzip";
+  if (is("\xFD" "7zXZ", 5)) return "xz";
+  if (is("BZh", 3)) return "bzip2";
+  return {};
+}
 
 class VerifyStage : public Stage {
  public:
@@ -146,6 +163,11 @@ class VerifyStage : public Stage {
         ctx.rep.log(u8(f.path) + ": " + torecomp::to_string(f.id.level) + ", " + f.id.release->title + ", disc " +
                     std::to_string(f.id.disc->disc_number + 1) + ", " + f.format);
       } catch (const torecomp::Error& e) {
+        const std::string archive = archive_format(f.path);
+        if (!archive.empty()) {
+          throw Error(kBadDump, u8(f.path) + " is a " + archive + " archive, not a disc image: unpack it first and give the disc image "
+                                "inside (ISO, CISO, GCZ, WIA or RVZ)");
+        }
         throw Error(kBadDump, u8(f.path) + ": " + e.what());
       }
       found.push_back(std::move(f));
