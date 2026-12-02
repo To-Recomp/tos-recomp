@@ -63,3 +63,7 @@ Not done: the new game up to the first battle (that is ~20 minutes of input in I
 ## Reproducing the symbol files
 
 `scripts/port-symbols.py --from-dol GQSF/sys/main.dol --to-dol GTOJ/sys/main.dol --from-id GQSF --to-id GTOJ --symbols DIR` with the French files of commit 23c11ef (before the SDK names of #56) writes the same 624 names and 20 hand names, entry for entry, as the committed `GTOJ.csv` and `GTOJ.manual.csv`. Of the 19 extra function entries it places 17: it refuses the two the committed file has at `0x8007F708` (the words are equal but a `bl` target disagrees with the alignment) and `0x80080320` (32 % of the words equal). These two are still found by the recompiler's pointer discovery. With today's French files the tool also carries the 37 names added by #56, which the committed `GTOJ` files do not have yet.
+
+## Refresh with the French names of #56
+
+`python3 scripts/port-symbols.py --update` (French `main.dol` as source, this release's `main.dol`) added 35 names to `GTOJ.csv` and `GTOJ.manual.csv`; nothing existing was changed except the two labels that #56 corrected in the French files (`__GetImageTileCount`, `CompleteTransfer`: they pointed inside functions), moved here to the mapped function starts. Two extra entries (`0x8007F708`, `0x80080320`) are refused by the tool, as before; the committed ones are unchanged. The release was then rebuilt from these files and the new-game script run (`scripts/try-symbols.sh`, system compiler): it reached the classroom (`map/isa_t02` at frame 2754-2758, 2599 for GTOJ), no FATAL, no unresolved call.
