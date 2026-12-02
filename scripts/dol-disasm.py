@@ -4,6 +4,9 @@ the direct callers of an address with the instructions that set up r3-r5 before 
 
   dol-disasm.py MAIN.DOL --range 0x800F94A8:0x800F9528      # disassemble
   dol-disasm.py MAIN.DOL --callers 0x800F94A8 [--context 8] [--limit 10]
+  dol-disasm.py MAIN.DOL --range A:B --names symbols/GQSF.csv     # name the branch targets
+With --names (repeatable) every bl/b target that has a name in the CSV is annotated, and each caller shown by
+--callers is headed with the named function it lies in.
 Needs the capstone Python package.
 """
 import argparse
@@ -41,16 +44,39 @@ def main():
     ap.add_argument('--callers')
     ap.add_argument('--context', type=int, default=8, help='instructions shown before each call')
     ap.add_argument('--limit', type=int, default=10)
+    ap.add_argument('--names', action='append', help='addr,name CSV used to annotate branch targets (repeatable)')
     a = ap.parse_args()
     secs = load(a.dol)
     md = Cs(CS_ARCH_PPC, MODE)
+
+    names = {}
+    for path in a.names or []:
+        for line in open(path):
+            line = line.split('#')[0].strip()
+            if line:
+                ad, nm = [x.strip() for x in line.split(',')[:2]]
+                names[int(ad, 16)] = nm
+    starts = sorted(names)
+
+    def enclosing(addr):
+        import bisect
+        i = bisect.bisect_right(starts, addr) - 1
+        return f"{names[starts[i]]}+0x{addr - starts[i]:X}" if i >= 0 else "?"
 
     def dis(addr):
         w = word(secs, addr)
         if w is None:
             return None
         for i in md.disasm(struct.pack('>I', w), addr):
-            return f"{addr:08X}: {i.mnemonic} {i.op_str}"
+            text = f"{addr:08X}: {i.mnemonic} {i.op_str}"
+            if i.mnemonic in ('bl', 'b', 'bla'):
+                try:
+                    tgt = int(i.op_str, 16)
+                except ValueError:
+                    return text
+                if tgt in names:
+                    text += f"   <{names[tgt]}>"
+            return text
         return f"{addr:08X}: .long 0x{w:08X}"
 
     if a.range:
@@ -69,7 +95,7 @@ def main():
                         li -= 0x04000000
                     if (base + o + li) & 0xFFFFFFFF == tgt:
                         ad = base + o
-                        print(f"-- call at 0x{ad:08X}")
+                        print(f"-- call at 0x{ad:08X}" + (f" in {enclosing(ad)}" if names else ""))
                         for k in range(a.context, -1, -1):
                             s = dis(ad - 4 * k)
                             if s:
