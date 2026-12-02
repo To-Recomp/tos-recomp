@@ -67,3 +67,7 @@ aid: `card_gci CARD import FILE.gci --game-code GQSI` (the maker code of every r
 ## Reproducing the symbol files
 
 `scripts/port-symbols.py --from-dol GQSF/sys/main.dol --to-dol GQSI/sys/main.dol --from-id GQSF --to-id GQSI --symbols DIR` with the `GQSF.csv`, `GQSF.manual.csv` and `GQSF.extra_funcs.txt` of commit 23c11ef (before the SDK names of #56 were added to the French files) writes `GQSI.csv`, `GQSI.manual.csv` and `GQSI.extra_funcs.txt` equal, entry for entry (names and addresses; the evidence comments differ in wording), to the committed ones: 624 names, 20 hand names, 19 extra entries, nothing left out. With today's French files the tool also carries the 37 names added by #56, which the committed `GQSI` files do not have yet.
+
+## Refresh with the French names of #56
+
+`python3 scripts/port-symbols.py --update` (French `main.dol` as source, this release's `main.dol`) added 35 names to `GQSI.csv` and `GQSI.manual.csv`; nothing existing was changed except the two labels that #56 corrected in the French files (`__GetImageTileCount`, `CompleteTransfer`: they pointed inside functions), moved here to the mapped function starts. The release was then rebuilt from these files and the new-game script run (`scripts/try-symbols.sh`, system compiler): it reached the classroom (`map/isa_t02` at frame 2754-2758, 2599 for GTOJ), no FATAL, no unresolved call.

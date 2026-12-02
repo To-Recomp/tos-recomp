@@ -174,6 +174,9 @@ def main(argv=None):
     ap.add_argument('--out')
     ap.add_argument('--min-score', type=float, default=0.9)
     ap.add_argument('--report')
+    ap.add_argument('--update', action='store_true',
+                    help='keep the existing <to-id> files and only append the entries whose name and address are absent '
+                         'from them (a refresh after the source release gained names); conflicts are reported, never applied')
     args = ap.parse_args(argv)
     sym = Path(args.symbols)
     out = Path(args.out or args.symbols)
@@ -218,6 +221,50 @@ def main(argv=None):
         cache[addr] = result
         return result
 
+    conflicts = []
+    existing = {}
+    if args.update:
+        for suffix in ('csv', 'manual.csv'):
+            p = out / f'{args.to_id}.{suffix}'
+            if p.exists():
+                for a, n, _ in read_csv_lines(p):
+                    if a is not None:
+                        existing[n] = a
+    existing_addrs = {a: n for n, a in existing.items()}
+
+    def emit(path, lines, kind):
+        """Write `lines`, or in --update mode append those the existing file does not have."""
+        if not (args.update and path.exists()):
+            path.write_text('\n'.join(lines) + '\n')
+            return
+        have = set()
+        if kind == 'extra':
+            have = {int(l.strip(), 16) for l in path.read_text().splitlines() if l.strip() and not l.strip().startswith('#')}
+        added = []
+        for line in lines:
+            s = line.strip()
+            if not s or s.startswith('#'):
+                continue
+            if kind == 'extra':
+                if int(s, 16) not in have:
+                    added.append(line)
+                continue
+            a_txt, _, rest = s.partition(',')
+            addr, name = int(a_txt, 16), rest.partition('#')[0].strip()
+            if name in existing:
+                if existing[name] != addr:
+                    conflicts.append(f'{path.name}: {name} is at 0x{existing[name]:08X} here, the source maps it to 0x{addr:08X}')
+                continue
+            if addr in existing_addrs:
+                conflicts.append(f'{path.name}: 0x{addr:08X} is {existing_addrs[addr]} here, the source maps {name} to it')
+                continue
+            added.append(line)
+        if added:
+            old = path.read_text().rstrip('\n')
+            path.write_text(old + f'\n# Refreshed from {args.from_id} by scripts/port-symbols.py --update (entries absent above).\n'
+                            + '\n'.join(added) + '\n')
+        print(f'{path.name}: {len(added)} entr{"y" if len(added) == 1 else "ies"} added')
+
     def write_named(entries, path, header):
         lines = [header]
         for addr, name, comment in entries:
@@ -230,7 +277,7 @@ def main(argv=None):
                 lines.append(f'# not ported: 0x{addr:08X} {name}  (see the porting report)')
                 continue
             lines.append(f'0x{new:08X},{name}' + (f'  # {comment}' if comment else ''))
-        path.write_text('\n'.join(lines) + '\n')
+        emit(path, lines, 'csv')
 
     note = (f'# Ported from {args.from_id} by scripts/port-symbols.py (masked-word alignment of the two main.dol text '
             f'sections; every entry verified: same first words, >= {args.min_score:.0%} of the words equal, mapped bl targets agree).')
@@ -254,19 +301,21 @@ def main(argv=None):
             mlines.append(f'# not ported: 0x{addr:08X} {name}')
         else:
             mlines.append(f'0x{new:08X},{name}  # {remap_text_addresses(comment or "")} [{args.from_id} 0x{addr:08X}]')
-    (out / f'{args.to_id}.manual.csv').write_text('\n'.join(mlines) + '\n')
+    emit(out / f'{args.to_id}.manual.csv', mlines, 'manual')
     elines = []
     for e in extra:
         if not e or e.startswith('#'):
             continue
         new = port(int(e, 16), 'extra')
         elines.append(f'{new:08X}' if new is not None else f'# not ported: {e}')
-    (out / f'{args.to_id}.extra_funcs.txt').write_text('\n'.join(elines) + '\n')
+    emit(out / f'{args.to_id}.extra_funcs.txt', elines, 'extra')
 
     rejected = [r for r in report if r[3].startswith(('REJECTED', 'no ', 'outside'))]
     print(f'{len(report)} entries, {len(report) - len(rejected)} ported, {len(rejected)} not ported')
     for label, a, b, why in rejected:
         print(f'  0x{a:08X} {label}: {why}')
+    for c in conflicts:
+        print(f'  conflict, left as it is: {c}')
     if args.report:
         Path(args.report).write_text(''.join(
             f'{label}\t0x{a:08X}\t{"" if b is None else "0x%08X" % b}\t{why}\n' for label, a, b, why in report))

@@ -57,6 +57,8 @@ The other releases are builds of the same game (`docs/releases/<ID>.md` has the 
 | GTOJ | prefix matching with neighbour offsets (its notes name it); `GTOJ.matches.tsv` has the rule per entry; the current tool reproduces every name and hand name and 17 of the 19 extra entries |
 | GQSE | `tools/sdk-identify` run with the French bodies as the reference (the later SDK of the USA build needs it); evidence per name in `symbols/GQSE.matches.tsv`; the current tool places 615 of its 624 names at the same addresses |
 
+**Refreshing after the French files gain names.** Run the tool with `--update` and `--out symbols` for each release (source `--from-id GQSF`, the two `main.dol` files from the discs): it keeps the release's files as they are and appends the entries whose name and address are absent, printing every conflict (a name at another address, an address with another name) without applying it. A conflict is a decision: it is either a French correction to carry over by hand (the labels `__GetImageTileCount` and `CompleteTransfer` of #56 were such a case) or a hand-found address of that release. After a refresh, rebuild each release and run the new-game script (`scripts/try-symbols.sh`) before merging: a wrong name bound to a native replacement breaks the game. The last refresh (35 names, 33 for GQSE) is recorded in each `docs/releases/<ID>.md`.
+
 ## 4. Finding out where the game is stuck
 
 - The watchdog in `src/main.cpp` prints, when `run.sh` ends, the last indirect dispatch, the per-function counts of replaced calls (`[hle]`), and GP statistics (`[gp]`). Counts in the tens of millions point at a polling loop.

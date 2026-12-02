@@ -87,6 +87,35 @@ class PortSymbols(unittest.TestCase):
         self.assertNotIn(',FuncA', csv)
         self.assertIn('# not ported: 0x80003100 FuncA', csv)
 
+    def test_update_appends_only_missing_entries_and_keeps_the_rest(self):
+        old, a, b, c = build(0, 1)
+        new, a2, b2, c2 = build(3, 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            make_dol(tmp / 'from.dol', old)
+            make_dol(tmp / 'to.dol', new)
+            (tmp / 'symbols').mkdir()
+            (tmp / 'symbols' / 'AAAA.csv').write_text(f'0x{a:08X},FuncA\n0x{b:08X},FuncB\n0x{c:08X},FuncC\n')
+            (tmp / 'symbols' / 'AAAA.manual.csv').write_text('')
+            (tmp / 'symbols' / 'AAAA.extra_funcs.txt').write_text(f'{c:08X}\n')
+            out = tmp / 'out'
+            out.mkdir()
+            # The target already has FuncA, a hand-chosen different address for FuncC, and the extra entry.
+            (out / 'BBBB.csv').write_text(f'0x{a2:08X},FuncA  # kept\n0x{c2 + 0x100:08X},FuncC\n')
+            (out / 'BBBB.extra_funcs.txt').write_text(f'{c2:08X}\n')
+            args = ['--from-dol', str(tmp / 'from.dol'), '--to-dol', str(tmp / 'to.dol'), '--from-id', 'AAAA',
+                    '--to-id', 'BBBB', '--symbols', str(tmp / 'symbols'), '--out', str(out), '--update']
+            ps.main(args)
+            csv = (out / 'BBBB.csv').read_text()
+            self.assertIn(f'0x{a2:08X},FuncA  # kept', csv)                      # untouched
+            self.assertIn(f'0x{c2 + 0x100:08X},FuncC', csv)                       # a conflict is not applied
+            self.assertNotIn(f'0x{c2:08X},FuncC', csv)
+            self.assertIn(f'0x{b2:08X},FuncB', csv)                               # the missing name is appended
+            self.assertEqual((out / 'BBBB.extra_funcs.txt').read_text().split(), [f'{c2:08X}'])
+            before = csv
+            ps.main(args)                                                          # idempotent
+            self.assertEqual((out / 'BBBB.csv').read_text(), before)
+
 
 if __name__ == '__main__':
     unittest.main()

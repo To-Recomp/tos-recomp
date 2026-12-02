@@ -35,3 +35,7 @@ Not tested: the disc 2 files of the second disc (`es2`) with a disc 2 save, a st
 ## Reproducing the symbol files
 
 `scripts/port-symbols.py --from-dol GQSF/sys/main.dol --to-dol GQSS/sys/main.dol --from-id GQSF --to-id GQSS --symbols DIR` with the `GQSF.csv`, `GQSF.manual.csv` and `GQSF.extra_funcs.txt` of commit 23c11ef (before the SDK names of #56 were added to the French files) writes `GQSS.csv`, `GQSS.manual.csv` and `GQSS.extra_funcs.txt` equal, entry for entry (names and addresses; the evidence comments differ in wording), to the committed ones: 624 names, 20 hand names, 19 extra entries, nothing left out. With today's French files the tool also carries the 37 names added by #56, which the committed `GQSS` files do not have yet.
+
+## Refresh with the French names of #56
+
+`python3 scripts/port-symbols.py --update` (French `main.dol` as source, this release's `main.dol`) added 35 names to `GQSS.csv` and `GQSS.manual.csv`; nothing existing was changed except the two labels that #56 corrected in the French files (`__GetImageTileCount`, `CompleteTransfer`: they pointed inside functions), moved here to the mapped function starts. The release was then rebuilt from these files and the new-game script run (`scripts/try-symbols.sh`, system compiler): it reached the classroom (`map/isa_t02` at frame 2754-2758, 2599 for GTOJ), no FATAL, no unresolved call.
