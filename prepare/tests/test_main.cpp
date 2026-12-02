@@ -253,6 +253,24 @@ static void test_reporter() {
     }
   }
   CHECK(stage_progress <= 102);  // throttled to about one line per percent
+  {
+    // reports that arrive out of order (workers of one stage) never move the bar back
+    FILE* g = tmpfile();
+    Reporter r2(g);
+    r2.set_stage("compile", 4, 5, "Building", 0.5, 0.4);
+    r2.stage_progress(500, 1000, "a");
+    r2.stage_progress(300, 1000, "late report");
+    r2.stage_progress(800, 1000, "b");
+    double prev = 0;
+    for (const auto& l : lines_of(g)) {
+      if (l.compare(0, 9, "progress ") != 0) continue;
+      const double v = std::atof(l.c_str() + 9);
+      CHECK(v >= prev);
+      prev = v;
+    }
+    CHECK_EQ(prev, 0.82);
+    std::fclose(g);
+  }
   CHECK_EQ(last, 0.6);
   CHECK_EQ(lines[lines.size() - 2], std::string("stage-end extract ok 1.2"));
   CHECK_EQ(lines.back(), std::string("result ready 0 done"));
