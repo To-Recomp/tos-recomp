@@ -1,0 +1,5 @@
+# .rel modules the Japanese release loads, relative to the disc's files/ folder.
+# main.dol names r_top2btl.rel and r_top2field.rel (lower case; the disc stores r_Top2Btl.rel, r_Top2field.rel).
+# The other six .rel files on the disc (Top2Btl, Top2field, m_*, *D) are not named by main.dol.
+r_Top2Btl.rel
+r_Top2field.rel

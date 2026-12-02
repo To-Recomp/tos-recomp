@@ -1,0 +1,21 @@
+# Function entries reached only through pointers (GTOJ). The 19 of GQSF carried over by scripts/port-symbols.py;
+# more are appended from run logs with scripts/add-unresolved.sh.
+8000A8A4
+8000A8B0
+80061310
+800806E8
+80080784
+8008139C
+80101E80
+80124194
+8013D58C
+8013D628
+8013D760
+8013D828
+8013D8B4
+8014FF10
+8014FF20
+80159660
+801716FC
+80172A08
+80176DB0
