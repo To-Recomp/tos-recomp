@@ -52,7 +52,7 @@ Local, out-of-git build: the harness of `main` with the game id changed to `GTOJ
 
 Not done: the new game up to the first battle (that is ~20 minutes of input in Iselia; the Japanese saves are of the end of the game, so the battle was reached from a save), the start of disc 2 from the disc itself (the disc-2 save was loaded with the files of disc 1; the merged tree of `tos-prepare` was not used), the other scenes (movies other than the opening, the ending, the minigames), sound.
 
-`tests/input-scripts/gtoj-load-second-save.txt` and `gtoj-battle-from-save.txt` are the two inputs used (the JP card: `card_gci CARD import` of the two `.gci`; the list shows slot 1 = 73:46, slot 2 empty, slot 3 = 84:02). The walk pattern of the battle script found a battle in its second version: the first square never met an enemy in 560 s. The `stick-until-file` pattern did not match (the game opens `./Btl/...` paths), the script just runs its fixed waits.
+`tests/input-scripts/gtoj-load-second-save.txt` and `gtoj-battle-from-save.txt` are the two inputs used (the JP card: `card_gci CARD import` of the two `.gci`; the list shows slot 1 = 73:46, slot 2 empty, slot 3 = 84:02). The walk pattern of the battle script found a battle in its second version: the first square never met an enemy in 560 s. The `stick-until-file` marker never appeared in the script log although the battle ran; [INFERENCE] the pattern did not match the path the game opened (`./Btl/...`), so the later `shot` lines did not run and the run ended at its time limit, which is why the battle pictures are the periodic ones.
 
 ## Video, card, saves
 
