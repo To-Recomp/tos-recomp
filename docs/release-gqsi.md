@@ -29,9 +29,11 @@ and extra entry found its function; none was dropped.
 
 ## Symbols
 
-`symbols/GQSI.csv`, `GQSI.manual.csv` and `GQSI.extra_funcs.txt` are the French lists ported with
-`scripts/port-symbols.py` (624 names, 20 hand names, 19 extra entries; see the script for the method and its
-checks, `scripts/test_port_symbols.py` for its tests). The evidence comments of `GQSI.manual.csv` quote French
+`symbols/GQSI.csv`, `GQSI.manual.csv` and `GQSI.extra_funcs.txt` are the French lists ported (624 names, 20 hand names,
+19 extra entries) with the first version of the porting tool (an alignment on masked 6-word runs that occur once
+in each file, then a diff of the gaps, with a call-graph check; commit 237f327 of PR #57). The repository keeps
+one tool, `scripts/port-symbols.py` (see `docs/DEVELOPING.md`), which does the same masked-word alignment and
+checks. The evidence comments of `GQSI.manual.csv` quote French
 addresses. `GQSI.rels.txt` lists the two modules above.
 
 The extra entries are the French ones moved: the game's pointer-reached callbacks are the same code. Entries a
