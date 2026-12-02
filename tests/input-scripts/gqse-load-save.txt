@@ -1,0 +1,18 @@
+# Tales of Symphonia (GQSE, USA): load the first save of the card from the title menu and stop on its scene.
+# Inputs only, no game data. For a save of disc 2 (the "beginning of disc 2" save) the card in the drive must be
+# followed by a disc change: the game asks for disc 2 through DVDChangeDiskAsync. Needs a card with ONE GQSE save
+# (tools/run-scripted.sh --card-in CARD.raw). About 90 s (`seconds`: 150).
+wait-file mov/op.h4m timeout=120
+press S                                           # START skips the opening movie
+wait-file title.tpl timeout=30
+wait 500
+press D; wait 30                                  # New Game / Load Game: the second entry
+press A; wait 150                                 # Load
+press A; wait 100                                 # slot A: the list of saves
+press A; wait 100                                 # load this game data from the memory card?
+shot load-confirm
+press A                                           # Yes
+wait 1200
+shot loaded
+wait 600
+shot loaded-later

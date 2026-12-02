@@ -1,0 +1,28 @@
+# Tales of Symphonia (GQSE, USA): load a save from the title menu, walk the world map until a battle starts, fight.
+# Inputs only, no game data. Needs a card image holding ONE save of the game code GQSE on the world map, e.g. the
+# MaxDrive "start at the world map outside of Dirk's house" save imported with gcrecomp's tools/card_gci
+# (tools/run-scripted.sh --card-in CARD.raw; the harness works on a copy). About 170 s of wall time (`seconds`: 200).
+# Markers: 'load-confirm' (the load question), 'field-start' (the scene of the save), 'battle-start',
+# 'battle-hud' (HP bars on screen), 'battle-end'.
+wait-file mov/op.h4m timeout=120
+press S                                           # START skips the opening movie
+wait-file title.tpl timeout=30
+wait 500
+press D; wait 30                                  # New Game / Load Game: the second entry
+press A; wait 150                                 # Load
+press A; wait 100                                 # slot A: the list of saves
+press D; wait 30                                  # the MaxDrive saves are the file TOS_001: list entry 2 (none for TOS_000)
+press A; wait 100                                 # load this game data from the memory card?
+shot load-confirm
+press A                                           # Yes
+wait-file top2field timeout=120                   # the field module (US_r_Top2field.rel) is opened
+wait 600
+shot field-start
+stick-until-file BTL/BTLlloyd.cab down left down right every=300 timeout=240   # walk in a square until a battle starts
+shot battle-start
+wait 400
+shot battle-hud
+press-until-file s/bgm_b010.song A every=15 hold=5 timeout=90                   # attack until the victory music
+shot battle-end
+wait 300
+shot battle-won
