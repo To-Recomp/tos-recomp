@@ -23,7 +23,7 @@ against `0xA88BC`, starting at `0x802B6300` instead of `0x802C25E0`).
 
 ## Symbols
 
-`scripts/port-symbols.py` (`docs/DEVELOPING.md`) places every function of the French files in the UK DOL by its first
+A first version of the porting tool (commit bde7a83 of PR #63; the repository keeps one tool today, `scripts/port-symbols.py`, `docs/DEVELOPING.md`) placed every function of the French files in the UK DOL by its first
 words with the relocated fields masked, never by address. All 624 names of `GQSF.csv` (446 found uniquely, 178 by the
 address shift of their neighbours, the short leaf functions with the words around them checked), the 20 hand-named
 entries and the 19 pointer-reached function entries were placed; the shift is not constant:
