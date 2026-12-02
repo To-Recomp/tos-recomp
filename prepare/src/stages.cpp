@@ -82,10 +82,14 @@ class VerifyStage : public Stage {
     if (ctx.opt.discs.empty()) {
       // Rebuild without the discs: what was verified before stands, if there is a record of it.
       StageRecord* rec = ctx.state.find(name());
-      if (rec && rec->status == "done") return rec->input;
+      if (rec && rec->status == "done") {
+        upgrade_old_record(ctx, *rec);
+        return rec->input;
+      }
       throw Error(kUsage, "no disc images given and nothing was verified before: pass both discs");
     }
-    std::string acc = "verify-1\n" + sha1_file(plan_->toolkit.dumps) + "\n";
+    // verify-2: the record carries the release's game id (an older tos-prepare's record does not, so it is redone).
+    std::string acc = "verify-2\n" + sha1_file(plan_->toolkit.dumps) + "\n";
     for (const auto& d : ctx.opt.discs) {
       std::error_code ec;
       const auto size = fs::file_size(d, ec);
@@ -95,9 +99,34 @@ class VerifyStage : public Stage {
     }
     return sha1_text(acc);
   }
+  // A record written by an older tos-prepare (rc.8) names the release but not its game id, which the recompile stage needs.
+  // Without the discs the id comes from the boot.bin of the kept game files, and the release's status and title from the
+  // current dumps.toml (the record's status is that of the older build).
+  void upgrade_old_record(Context& ctx, StageRecord& rec) const {
+    if (!rec.info.get("game_id").str().empty()) return;
+    std::ifstream in(under(ctx, layout::kGame) / "sys" / "boot.bin", std::ios::binary);
+    char id[4] = {};
+    if (!in.read(id, 4)) throw Error(kUsage, "the extracted game files are missing or changed: pass both discs to extract them again");
+    const std::string game_id(id, 4);
+    rec.info["game_id"] = game_id;
+    ctx.state.meta["game_id"] = game_id;
+    try {
+      const torecomp::Database db = torecomp::Database::load(plan_->toolkit.dumps);
+      for (const auto& r : db.releases()) {
+        if (r.id != rec.info.get("release").str()) continue;
+        rec.info["status"] = std::string(torecomp::to_string(r.status));
+        rec.info["title"] = r.title;
+        ctx.state.meta["status"] = std::string(torecomp::to_string(r.status));
+        ctx.state.meta["release"] = r.title;
+      }
+    } catch (const std::exception&) {
+      // the status stays as it was recorded; the recompile stage does not depend on it
+    }
+  }
   bool outputs_intact(Context& ctx) override {
     StageRecord* rec = ctx.state.find(name());
-    return rec && rec->info.get("discs").is_array() && !rec->info.get("discs").items().empty();
+    return rec && rec->info.get("discs").is_array() && !rec->info.get("discs").items().empty() &&
+           !rec->info.get("game_id").str().empty();
   }
   std::uint64_t bytes_needed(Context&) override { return 0; }
   void clean_partial(Context&) override {}
