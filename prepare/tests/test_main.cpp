@@ -752,6 +752,17 @@ static void test_failures() {
   CHECK_EQ(run_cli([&] { auto a = base_args(d, t.dir / "i3", tk); a[1] = (t.dir / "nope.iso").string(); return a; }()).exit, kBadDump);
   CHECK(!fs::exists(t.dir / "i1" / "game"));
   {
+    // a compressed archive instead of the disc image: the message says to unpack it
+    write_file(t.dir / "disc1.7z", std::string("7z\xBC\xAF\x27\x1C\0\x04", 8) + std::string(64, 'x'));
+    auto a = base_args(d, t.dir / "i7z", tk);
+    a[0] = (t.dir / "disc1.7z").string();
+    const CliResult r = run_cli(a);
+    CHECK_EQ(r.exit, kBadDump);
+    bool said = false;
+    for (const auto& l : r.lines) said = said || (l.compare(0, 14, "result failed ") == 0 && l.find("7z archive, not a disc image: unpack it first") != std::string::npos);
+    CHECK(said);
+  }
+  {
     auto a = base_args(d, t.dir / "i4", tk);
     std::swap(a[0], a[1]);
     CliResult r = run_cli(a);
