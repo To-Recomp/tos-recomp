@@ -47,6 +47,16 @@ A function that has a name gets, at its entry, a check for a native replacement 
 
 Binding a name makes the recompiler emit `lookup_os_func(name)` at the function entry: a gcrecomp HLE of that name REPLACES the recompiled SDK function, so a wrong name, or an HLE written for another SDK data layout, breaks the game. `scripts/merge-sdk-names.py` lists, for every change, whether the name has an HLE (parsed from the lookup tables in `gcrecomp/src/os`). Merge in groups, regenerate with `scripts/try-symbols.sh` after each, and keep a group only if the new-game script still reaches the classroom with the same timeline (`wait 800` at about frame 6740, `[gp]` about 7100 frames at 190 s). Names without an HLE are only labels (readable traces, `GCRECOMP_TRACE_*`). Names that are known to break are in `docs/sdk-names.md` ("Names that stay unnamed") and are passed to `--exclude`; a name that is a hand identification only is added to `symbols/GQSF.csv` and, with its evidence, to `symbols/GQSF.manual.csv`.
 
+## 3c. Symbols of the other releases
+
+The other releases are builds of the same game (`docs/releases/<ID>.md` has the differences, the evidence and what was run for each). Their `symbols/<ID>.*` files are the French ones carried over: `scripts/port-symbols.py` is the one tool for that (`python3 -m unittest scripts/test_port_symbols.py` tests it on synthetic code). It aligns the two `main.dol` text sections with the immediates masked and writes a name only when the mapped function passes its checks, so a port can be repeated and reviewed. What each release's committed data was generated with:
+
+| Release | Generated with |
+| --- | --- |
+| GQSS, GQSI, GQSD, GQSP | the first version of a tool of the same kind (each release's notes name it); the current tool reproduces the committed files exactly from the French files of the time (`docs/releases/<ID>.md`, "Reproducing the symbol files") |
+| GTOJ | prefix matching with neighbour offsets (its notes name it); `GTOJ.matches.tsv` has the rule per entry; the current tool reproduces every name and hand name and 17 of the 19 extra entries |
+| GQSE | `tools/sdk-identify` run with the French bodies as the reference (the later SDK of the USA build needs it); evidence per name in `symbols/GQSE.matches.tsv`; the current tool places 615 of its 624 names at the same addresses |
+
 ## 4. Finding out where the game is stuck
 
 - The watchdog in `src/main.cpp` prints, when `run.sh` ends, the last indirect dispatch, the per-function counts of replaced calls (`[hle]`), and GP statistics (`[gp]`). Counts in the tens of millions point at a polling loop.
