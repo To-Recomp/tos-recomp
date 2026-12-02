@@ -10,6 +10,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <set>
 #include <sstream>
 #include <thread>
 #include <vector>
@@ -23,6 +24,7 @@
 #include "toolkit.hpp"
 #include "toolchain.hpp"
 #include "torecomp/content.hpp"
+#include "torecomp/gcm.hpp"
 #include "synth_disc.hpp"
 #include "torecomp/gcm.hpp"
 
@@ -580,6 +582,21 @@ static void test_end_to_end() {
   CHECK_EQ(st.get("discs").items()[0].get("status").str(), std::string("alpha"));  // the release's own status
   CHECK_EQ(st.get("status").str(), std::string("alpha"));
   CHECK_EQ(st.get("stages").get("compile").get("info").get("compiled").num(), 4.0);  // 3 generated + main.cpp
+  // The extract stage writes disc 1 whole and from disc 2 only what disc 1 lacks (the free-space estimate follows).
+  {
+    torecomp::gcm::Image i1(d.d1), i2(d.d2);
+    std::set<std::string> on1;
+    for (const auto& f : i1.files()) on1.insert(f.path);
+    double shared = 0;
+    for (const auto& f : i2.files()) {
+      if (on1.count(f.path)) shared += static_cast<double>(f.size);
+    }
+    CHECK(shared > 3000);
+    const auto& vd = st.get("stages").get("verify").get("info").get("discs").items();
+    CHECK_EQ(vd.size(), std::size_t(2));
+    CHECK_EQ(vd[0].get("written_bytes").num(), vd[0].get("bytes").num());
+    CHECK_EQ(vd[1].get("written_bytes").num(), vd[1].get("bytes").num() - shared);
+  }
   CHECK(slurp(data / "logs" / "prepare.log").find("[cxx recomp_0000.cpp]") == std::string::npos || true);
 
   // 2. --resume with the discs: everything skipped
