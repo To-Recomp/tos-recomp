@@ -655,6 +655,24 @@ static void test_end_to_end() {
   CHECK_EQ(r5.exit, 0);
   CHECK(fs::exists(data / "game" / "files" / "only1.bin"));
   CHECK_EQ(stage_names(r5, "skipped").size() >= 3, true);  // verify, recompile, compile reuse their results
+
+  // 6. an instance whose record was written by an older tos-prepare (the verify record has no game id, as rc.8 wrote it),
+  //    rebuilt without the discs as the launcher does after an update: the id comes from the kept boot.bin.
+  {
+    std::string js = slurp(data / "prepare.json");
+    const std::string with_id = "\"game_id\": \"TEST\"", without = "\"game_id\": \"\"";
+    CHECK(js.find(with_id) != std::string::npos);
+    for (std::size_t p; (p = js.find(with_id)) != std::string::npos;) js.replace(p, with_id.size(), without);
+    write_file(data / "prepare.json", js);
+    write_file(tk / "symbols" / "TEST.csv", "80000000,foo\n80000010,baz\n");  // an update that changes the translation
+    CliResult r6 = run_cli([&] { auto a = base_args(d, data, tk, false); a.push_back("--resume"); return a; }());
+    CHECK_EQ(r6.exit, 0);
+    CHECK((stage_names(r6, "skipped") == std::vector<std::string>{"verify", "extract"}));
+    CHECK((stage_names(r6, "ok") == std::vector<std::string>{"recompile", "compile", "finalize"}));
+    const Json st6 = Json::parse(slurp(data / "prepare.json"));
+    CHECK_EQ(st6.get("game_id").str(), std::string("TEST"));
+    CHECK_EQ(st6.get("stages").get("verify").get("info").get("game_id").str(), std::string("TEST"));
+  }
 }
 
 // Release selection: the symbol files come from the game id of the disc, a release without them is refused before anything
