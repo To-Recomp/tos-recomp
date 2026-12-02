@@ -21,7 +21,10 @@ int main(int argc, char** argv) {
 
   // Graphics: the recompiled GX code writes its command stream to the write-gather pipe, which the GP module turns
   // into OpenGL draws. Without a window there is no game to play, unless TOS_HEADLESS=1 asks for it (tests, CI).
-  if (!gp::init(gp::Config{})) {
+  // TOS_SCREENSHOT_DIR saves the frames a scripted run asks for (TOS_SCRIPT `shot`); a player never sets it.
+  gp::Config gp_config;
+  gp_config.screenshot_dir = std::getenv("TOS_SCREENSHOT_DIR");
+  if (!gp::init(gp_config)) {
     const char* headless = std::getenv("TOS_HEADLESS");
     if (!headless || headless[0] != '1') {
       std::fprintf(stderr, "cannot open the game window (no display or no OpenGL)\n");
