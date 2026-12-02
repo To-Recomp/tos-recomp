@@ -1,0 +1,23 @@
+# Ported from GQSF.manual.csv (French) by scripts/port-symbols.py; addresses in the evidence translated and verified. See docs/release-gqsd.md.
+# Names established by hand from behavior. Format: addr,name  # evidence
+# Each entry is a hypothesis until the game runs correctly with it.
+0x800F94B0,OSReport  # variadic prologue (r3-r10, f1-f8 saved), then builds a va_list and calls vprintf (0x8012503C) with (fmt, va_list); callers pass a printf format in r3 (scripts/dol-disasm.py --callers 0x800F94B0)
+0x800F9530,OSPanic  # variadic; every caller passes (file string in r3, line number in r4, message in r5: e.g. li r4,0xBA5 / addi r5,r2,-0x7fe0), the OSPanic(file, line, msg, ...) signature; not OSReport (it was named OSReport by hand in error); scripts/dol-disasm.py --callers 0x800F9530
+0x80102168,DVDClose  # calls DVDCancel(&file->cb) and returns; sits right after DVDOpen (dvdfs.c order: DVDFastOpen, DVDOpen, DVDClose); the game reached it after its first DVDOpen/read of pal_fontb0.dat and then spun inside the recompiled DVDCancel
+0x801080CC,PADInit  # called right after VIInit in the game's boot function (the SDK init order is OSInit, DVDInit, ..., CARDInit, VIInit, PADInit); fuzzy match 0.98 against Wind Waker's PADInit
+0x801082E4,PADRead  # next function of Pad.c after PADInit/PADControlMotor order; fuzzy match 0.99 against Wind Waker's PADRead; unverified start
+0x801091F0,AIRegisterDMACallback  # identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8010C99C,CARDGetResultCode  # identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8010F660,CARDCheckAsync  # identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x8011089C,CARDFormatAsync  # identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x80110D58,CARDOpen  # identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x80111220,CARDCreate  # identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x80111A6C,CARDDeleteAsync  # identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x80111B7C,CARDDelete  # identified from callees by the gcrecomp#2/#3 agents; not verified against a reference map
+0x800FB238,OSDisableInterrupts  # mfmsr/mtmsr; found by the DspDevice agent (recompiled with no-op mfmsr/mtmsr they return 0)
+0x800FB24C,OSEnableInterrupts  # same
+0x800FE2B8,OSEnableScheduler  # counterpart of OSDisableScheduler (0x800FE278, HLE); left recompiled it desynchronised the scheduler counter (gcrecomp PR #25)
+0x80105648,__VIRetraceHandler  # real entry (sets up r3/r5 and saves LR); the fuzzy match 0x8010565C was inside the function (found by the ViRetrace agent, gcrecomp PR #27)
+0x80109CE8,ARGetBaseAddress  # found by the FieldFade agent: ARGetSize reads __AR_Size, never set because ARInit is HLE; HLE answers it
+0x80109CF0,ARGetSize  # same
+0x80104570,DVDChangeDiskAsync  # its OSPanic call passes line 2868 and "DVDChangeDiskAsync(): You can't specify NULL to company name." (the panic seen when a disc 2 save is loaded); (block r3, DiskID r4, callback r5): stores command 3 and the id and callback pointers in the block, state 2, then __DVDPushWaitingQueue(2, block); the only caller is 0x800F05E8, which passes DVDGetCurrentDiskID() copied with the disc number changed; sits between DVDCancelStreamAsync and DVDInquiryAsync
