@@ -68,3 +68,7 @@ the UK DOL, `GQSP.csv`, `GQSP.extra_funcs.txt` and the two UK modules, discs ext
   the 50 Hz mode (#45), the language-specific text and fonts beyond the screens seen (menus, dialogue box, save dialog:
   all English, no glitch noticed).
 - `tos-prepare` / `dumps.toml`: `status` stays `unsupported` until #47/#48 select these files and the battle is checked.
+
+## Reproducing the symbol files
+
+`scripts/port-symbols.py --from-dol GQSF/sys/main.dol --to-dol GQSP/sys/main.dol --from-id GQSF --to-id GQSP --symbols DIR` with the `GQSF.csv`, `GQSF.manual.csv` and `GQSF.extra_funcs.txt` of commit 23c11ef (before the SDK names of #56 were added to the French files) writes `GQSP.csv`, `GQSP.manual.csv` and `GQSP.extra_funcs.txt` equal, entry for entry (names and addresses; the evidence comments differ in wording), to the committed ones: 624 names, 20 hand names, 19 extra entries, nothing left out. With today's French files the tool also carries the 37 names added by #56, which the committed `GQSP` files do not have yet.

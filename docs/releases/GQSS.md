@@ -31,3 +31,7 @@ Method: the French harness with the game id changed to `GQSS` (a local change ou
 - Field and first battle: a save on the world map (`maxdrive-9012`) loads `/ES_m_top2field.rel`; walking a square starts a battle (`BTL/BTLlloyd.cab`, then `/ES_m_top2btl.rel`), the battle HUD is drawn with the four party members, and the victory music `s/bgm_b010.song` is opened after the scripted attacks, with no `FATAL` and no unresolved call. The modules are opened under the lower-case names `es_m_top2*.rel`: the lookup ignores case, as for the French ones.
 
 Not tested: the disc 2 files of the second disc (`es2`) with a disc 2 save, a start from `tos-prepare` (this phase does not touch `prepare/` or the harness), the 50 Hz mode (#45), and long play. The game's own message buffer address (French 0x80365270) was not looked up for this release.
+
+## Reproducing the symbol files
+
+`scripts/port-symbols.py --from-dol GQSF/sys/main.dol --to-dol GQSS/sys/main.dol --from-id GQSF --to-id GQSS --symbols DIR` with the `GQSF.csv`, `GQSF.manual.csv` and `GQSF.extra_funcs.txt` of commit 23c11ef (before the SDK names of #56 were added to the French files) writes `GQSS.csv`, `GQSS.manual.csv` and `GQSS.extra_funcs.txt` equal, entry for entry (names and addresses; the evidence comments differ in wording), to the committed ones: 624 names, 20 hand names, 19 extra entries, nothing left out. With today's French files the tool also carries the 37 names added by #56, which the committed `GQSS` files do not have yet.

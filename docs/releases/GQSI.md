@@ -63,3 +63,7 @@ Other tests of the tool scripts: `tos-village-to-field.txt` waits for `FR_m_top2
 
 The Italian disc has no save of its own. A card with a save of another release and the Italian game code is a test
 aid: `card_gci CARD import FILE.gci --game-code GQSI` (the maker code of every release is `AF`).
+
+## Reproducing the symbol files
+
+`scripts/port-symbols.py --from-dol GQSF/sys/main.dol --to-dol GQSI/sys/main.dol --from-id GQSF --to-id GQSI --symbols DIR` with the `GQSF.csv`, `GQSF.manual.csv` and `GQSF.extra_funcs.txt` of commit 23c11ef (before the SDK names of #56 were added to the French files) writes `GQSI.csv`, `GQSI.manual.csv` and `GQSI.extra_funcs.txt` equal, entry for entry (names and addresses; the evidence comments differ in wording), to the committed ones: 624 names, 20 hand names, 19 extra entries, nothing left out. With today's French files the tool also carries the 37 names added by #56, which the committed `GQSI` files do not have yet.
