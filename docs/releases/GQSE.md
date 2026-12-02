@@ -80,3 +80,7 @@ Not done in this phase: the real `tos-prepare` path (needs #47/#48 merged: the g
 `dumps.toml` `id`), a play session by a person, sound and movie quality, the other 46 saves, a new game to the first
 story battle (the new-game script stops in the classroom), a second disc change in the other direction, a Windows
 build. `dumps.toml` is not changed: `gqse` stays `unsupported` until the path above has been run.
+
+## Reproducing the symbol files
+
+`scripts/port-symbols.py --from-dol GQSF/sys/main.dol --to-dol GQSE/sys/main.dol --from-id GQSF --to-id GQSE --symbols DIR` with the French files of commit 23c11ef places 615 of the 624 names of `GQSE.csv` and 18 of the 32 hand names, all at the committed address; it refuses the functions whose body changed in the later SDK of the USA build (for instance `OSInitAlarm`, 65 % of the words equal, `PADOriginUpdateCallback`, 50 %). The remaining names and the hand names whose evidence is in this file come from the sdk-identify run described above, which is why the committed files are kept as they are.
