@@ -21,10 +21,10 @@ The Japanese code is the French code rebuilt with the same SDK and almost the sa
 
 ## Symbol files
 
-`symbols/GTOJ.csv`, `GTOJ.manual.csv`, `GTOJ.extra_funcs.txt`, `GTOJ.rels.txt` (contract of #47) and `GTOJ.matches.tsv` (the rule that found each entry) were made with `scripts/port-symbols.py`:
+`symbols/GTOJ.csv`, `GTOJ.manual.csv`, `GTOJ.extra_funcs.txt`, `GTOJ.rels.txt` (contract of #47) and `GTOJ.matches.tsv` (the rule that found each entry) were made with a first version of the porting tool (prefix match, neighbour offsets, commit 9aad7ca of PR #65; the repository keeps one tool today, `scripts/port-symbols.py`, see `docs/DEVELOPING.md`):
 
 ```
-scripts/port-symbols.py --ref-dol extracted/disc1/sys/main.dol --target-dol GTOJ/main.dol \
+port-symbols.py (that version) --ref-dol extracted/disc1/sys/main.dol --target-dol GTOJ/main.dol \
     --ref-csv symbols/GQSF.csv --ref-manual symbols/GQSF.manual.csv --ref-extra symbols/GQSF.extra_funcs.txt \
     --out-prefix symbols/GTOJ --report
 ```
