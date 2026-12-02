@@ -23,10 +23,10 @@ So the German addresses are the French ones **plus 8** from about `0x80074CA0` t
 
 ## Symbols
 
-`symbols/GQSD.csv`, `GQSD.manual.csv`, `GQSD.extra_funcs.txt` are not a fresh `tools/sdk-identify` run (the references, Wind Waker and Twilight Princess, are not needed: the French result is the reference). `scripts/port-symbols.py` moves the French files by code signature (`tests/test_port_symbols.py` covers it):
+`symbols/GQSD.csv`, `GQSD.manual.csv`, `GQSD.extra_funcs.txt` are not a fresh `tools/sdk-identify` run (the references, Wind Waker and Twilight Princess, are not needed: the French result is the reference). A first version of the porting tool (commit 770d5d6 of PR #58; the repository keeps one tool today, `scripts/port-symbols.py`, `docs/DEVELOPING.md`) moved the French files by code signature:
 
 ```
-scripts/port-symbols.py --from-dol GQSF/sys/main.dol --to-dol GQSD/sys/main.dol \
+port-symbols.py (that version) --from-dol GQSF/sys/main.dol --to-dol GQSD/sys/main.dol \
     --csv symbols/GQSF.csv --csv symbols/GQSF.manual.csv --extra-funcs symbols/GQSF.extra_funcs.txt \
     --prefix GQSD --out-dir symbols --report report.tsv
 ```
