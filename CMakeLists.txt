@@ -24,3 +24,9 @@ add_executable(tos_boot src/main.cpp ${GENERATED_SOURCES})
 target_include_directories(tos_boot PRIVATE ${GENERATED_DIR})
 target_compile_options(tos_boot PRIVATE -O1 -w)
 target_link_libraries(tos_boot PRIVATE gcrecomp_gp gcrecomp_runtime gcrecomp_gx gcrecomp_audio gcrecomp_input pthread)
+
+# The game itself (src/game_main.cpp): no time limit, no watchdog output. tos_boot stays the debug harness.
+add_executable(tos_game src/game_main.cpp ${GENERATED_SOURCES})
+target_include_directories(tos_game PRIVATE ${GENERATED_DIR})
+target_compile_options(tos_game PRIVATE -O1 -w)
+target_link_libraries(tos_game PRIVATE gcrecomp_gp gcrecomp_runtime gcrecomp_gx gcrecomp_audio gcrecomp_input pthread)

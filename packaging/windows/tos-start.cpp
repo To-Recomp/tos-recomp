@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // tos-start.exe: starts the game that tos-prepare built in the instance's data folder (docs/PREPARE.md, section 2).
 // The Windows counterpart of packaging/tos-start (a shell script): the launcher runs it with RECOMPLAUNCHER_DATA set.
-// It changes to the data folder, points the game at its memory card image in saves/, runs bin\tos_boot.exe with
+// It changes to the data folder, points the game at its memory card image in saves/, runs bin\tos_game.exe with
 // the game's arguments plus whatever it was given, waits, and returns the game's exit code. The game lives in a
 // Job Object that ends with this process, so closing or killing the launcher's child ends the game too.
 //
@@ -75,7 +75,7 @@ int run() {
     fail(L"cannot enter ", data);
     return 1;
   }
-  const std::wstring exe = L"bin\\tos_boot.exe";
+  const std::wstring exe = L"bin\\tos_game.exe";
   if (!exists(exe)) {
     fail((data + L"\\" + exe + L" is missing: build the game first (tos-prepare)").c_str());
     return 1;
@@ -96,7 +96,7 @@ int run() {
 
   std::wstring command;
   quote(command, exe);
-  for (const wchar_t* fixed : {L"game/sys/main.dol", L"game/files", L"86400"}) {
+  for (const wchar_t* fixed : {L"game/sys/main.dol", L"game/files"}) {
     command += L' ';
     quote(command, fixed);
   }

@@ -73,6 +73,6 @@ for image in $images; do
   work="$out/smoke-${image//[:\/]/_}"; rm -rf "$work"; mkdir -p "$work"
   "$engine" run --rm --network none --user "$uid" -v "$here:/src:ro" -v "$rel:/release:ro" -v "$out/build/synth:/synth:ro" -v "$work:/work" \
     "$image" bash /src/tests/release-smoke.sh --release /release --synth /synth/tos-synth-discs --work /work/run --keep --no-compiler
-  "$here/tests/check-linux-game.sh" "$work/run/data/bin/tos_boot" --glibc 2.31
+  "$here/tests/check-linux-game.sh" "$work/run/data/bin/tos_game" --glibc 2.31
 done
 echo "release built and smoke-tested: $(ls "$out"/dist/*.tar.gz)"

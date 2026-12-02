@@ -114,7 +114,7 @@ id="$(ls "$cache" | grep -E '^[0-9a-f]{16}$' | head -n1)"
 [ -n "$id" ] && [ -f "$cache/$id/MANIFEST" ] || fail "no unpacked payload in $cache"
 echo "unpack: $(grep '^stage-end toolchain ' "$work/prepare.out" | cut -d' ' -f4) s; whole first run: $total s; cache folder: $(du -sk "$cache/$id" | cut -f1) KiB"
 grep -h 'toolchain:\|unpack:' "$work/data/logs/prepare.log" | sed 's/^/  log: /' || true
-game="$work/data/bin/tos_boot$exe"
+game="$work/data/bin/tos_game$exe"
 [ -f "$game" ] || fail "no game executable at $game"
 echo "game executable: $(stat -c %s "$game" 2>/dev/null || wc -c <"$game") bytes; instance: $(du -sk "$work/data" | cut -f1) KiB"
 
@@ -131,14 +131,15 @@ step "tos-prepare --check (nothing stale)"
   || fail "--check reported a stale stage (exit $?)"
 
 step "the game executable runs the synthetic program"
-export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy TOS_HEADLESS=1
 set +e
-(cd "$work/data" && timeout 120 "${runner[@]}" "$game" game/sys/main.dol game/files 60) >"$work/game.out" 2>&1
+(cd "$work/data" && timeout 120 "${runner[@]}" "$game" game/sys/main.dol game/files) >"$work/game.out" 2>&1
 code=$?
 set -e
 cat "$work/game.out"
 [ "$code" = 0 ] || fail "the game executable exited with $code"
-grep -q 'entry point returned' "$work/game.out" || fail "the game did not reach the end of the synthetic program"
+# The game, unlike the boot harness, prints no [boot] or [watchdog] lines and leaves with 0 when the program ends.
+! grep -q '^\[boot\]\|^\[watchdog\]' "$work/game.out" || fail "the game printed harness output"
 
 start="$release/tos-start$exe"
 if [ -f "$start" ]; then
@@ -149,7 +150,7 @@ if [ -f "$start" ]; then
   set -e
   cat "$work/start.out"
   [ "$code" = 0 ] || fail "tos-start exited with $code"
-  grep -q 'entry point returned' "$work/start.out" || fail "tos-start did not run the game to the end of the synthetic program"
+  ! grep -q '^\[boot\]\|^\[watchdog\]' "$work/start.out" || fail "tos-start's game printed harness output"
   [ -d "$work/data/saves" ] || fail "tos-start did not create saves/"
 fi
 

@@ -12,7 +12,7 @@ Pushing a tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, published as a pre-release) runs `.git
 | `tos-recomp-<v>-windows-x86_64.zip` | `tos-prepare.exe` (the same), `tos-start.exe`, `recomplauncher.json`, `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `licenses/` |
 | `SHA256SUMS` | checksum of both archives (the launcher also checks the SHA-256 GitHub keeps for each asset) |
 
-`recomplauncher.json` (`packaging/`; `packaging/recomplauncher.windows.json` for the Windows archive: `.exe` names and `bin/tos_boot.exe`) asks the launcher for the two discs, runs `tos-prepare <disc1> <disc2> --data {data} --resume` as the `prepare` step and `tos-start` as `start`. `--resume` makes a rebuild after an update skip what is unchanged and, with `keeps_copy`, work from the files kept in `{data}/game` without the discs. The launcher needs no change: `program` is a list of names and the launcher takes the first one that exists in the archive.
+`recomplauncher.json` (`packaging/`; `packaging/recomplauncher.windows.json` for the Windows archive: `.exe` names and `bin/tos_game.exe`) asks the launcher for the two discs, runs `tos-prepare <disc1> <disc2> --data {data} --resume` as the `prepare` step and `tos-start` as `start`. `--resume` makes a rebuild after an update skip what is unchanged and, with `keeps_copy`, work from the files kept in `{data}/game` without the discs. The launcher needs no change: `program` is a list of names and the launcher takes the first one that exists in the archive.
 
 ### One file, nothing to install
 
