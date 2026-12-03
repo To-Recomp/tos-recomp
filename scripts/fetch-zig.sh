@@ -34,7 +34,8 @@ version="$(awk '$1=="version"{print $2}' "$pin")"
 read -r sha size url < <(awk -v h="$host" '$1==h{print $2, $3, $4}' "$pin")
 [ -n "${url:-}" ] || { echo "no pin for host $host in $pin" >&2; exit 2; }
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
-cache="${cache:-$out}"; mkdir -p "$cache"
+# Normalised like --out: under Git Bash a C:\... path makes sha256sum print a leading backslash (it escapes the name).
+cache="${cache:-$out}"; mkdir -p "$cache"; cache="$(cd "$cache" && pwd)"
 file="$cache/$(basename "$url")"
 
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }

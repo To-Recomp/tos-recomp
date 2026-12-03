@@ -1097,6 +1097,29 @@ static void test_payload() {
   }
 }
 
+// The release packs the payload with several xz threads (blocks compressed apart: a little larger, much faster): what comes
+// out unpacks to the same files, and the packed stream is checked against the trailer's SHA-256 while it is read.
+static void test_payload_threads() {
+  Temp t;
+  const fs::path tree = make_payload_tree(t.dir);
+  const fs::path base = t.dir / "base.exe";
+  write_file(base, noise(5000, 3));
+  PackOptions po;
+  po.preset = 3;
+  po.extreme = false;
+  po.threads = 4;
+  const PayloadInfo made = pack_payload(tree, base, t.dir / "threaded.exe", po, [](std::uint64_t, std::uint64_t) {});
+  const auto found = find_payload(t.dir / "threaded.exe");
+  CHECK(found.has_value());
+  if (!found) return;
+  CHECK_EQ(found->sha256_hex(), made.sha256_hex());
+  CancelToken never;
+  const fs::path dest = t.dir / "unpacked";
+  unpack_payload(*found, dest, never, [](std::uint64_t, std::uint64_t) {});
+  CHECK_EQ(slurp(dest / "toolkit" / "lib" / "libbig.a"), slurp(tree / "toolkit" / "lib" / "libbig.a"));
+  CHECK_EQ(slurp(dest / "toolchain" / "zig" / "lib" / "text.txt"), slurp(tree / "toolchain" / "zig" / "lib" / "text.txt"));
+}
+
 // An executable that was code-signed: the certificate table follows the payload, so the trailer is not at the end
 // of the file and payload_end must find it from the PE headers.
 static void test_payload_signed_pe() {
@@ -1479,6 +1502,7 @@ int main() {
   test_resolve_compiler_root();
 #ifdef TORECOMP_HAVE_LZMA
   test_payload();
+  test_payload_threads();
   test_payload_signed_pe();
   test_toolchain_cache();
   test_cli_with_payload();

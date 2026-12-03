@@ -70,10 +70,19 @@ with_zig=$((windows + linux_zig))
 
 toolchain=()
 [ "$with_zig" = 1 ] && toolchain=(-DCMAKE_TOOLCHAIN_FILE="$(native "$here/packaging/zig-toolchain.cmake")")
+# SDL3 asks the compiler whether it accepts -msse3, -msse4.1, -msse4.2, -mavx, -mavx2 and -mavx512f. With Zig each flag is
+# another set of CPU features, so Zig rebuilds its runtime libraries (compiler-rt, the C library) for each one: about 90 s
+# per test on a Windows runner, 9 minutes of the 13 that the Windows configure took (PR #79's log; every answer was
+# "Success", also for the Linux target). The answers are given up front; a cache entry that is already set makes CMake skip
+# its test. A name SDL3 stops using is simply ignored, and the build uses whatever the compiler really does.
+sdl3_known=()
+[ "$with_zig" = 1 ] && for v in SSE3 SSE4_1 SSE4_2 AVX AVX2 AVX512F; do sdl3_known+=("-DCOMPILER_SUPPORTS_$v=1"); done
 if [ "$do_build" = 1 ]; then
-  cmake -S "$(native "$gcrecomp")" -B "$(native "$build")" -G Ninja -DCMAKE_BUILD_TYPE=Release "${toolchain[@]}" \
-    -DGCRECOMP_BUILD_EXAMPLE=OFF -DGCRECOMP_BUILD_TESTS=OFF -DBUILD_TESTING=OFF -DGCRECOMP_FETCH_SDL3="$fetch_sdl3" \
-    -DGCRECOMP_OVERLAY_DIR="$(native "$overlay")" -DCMAKE_DISABLE_FIND_PACKAGE_nlohmann_json=ON >/dev/null
+  # TOS_VERBOSE=1 shows the configure output (CI sets it: a silent configure hid where a Windows build spent minutes).
+  configure=(cmake -S "$(native "$gcrecomp")" -B "$(native "$build")" -G Ninja -DCMAKE_BUILD_TYPE=Release "${toolchain[@]}"
+    -DGCRECOMP_BUILD_EXAMPLE=OFF -DGCRECOMP_BUILD_TESTS=OFF -DBUILD_TESTING=OFF -DGCRECOMP_FETCH_SDL3="$fetch_sdl3"
+    -DGCRECOMP_OVERLAY_DIR="$(native "$overlay")" -DCMAKE_DISABLE_FIND_PACKAGE_nlohmann_json=ON "${sdl3_known[@]}")
+  if [ -n "${TOS_VERBOSE:-}" ]; then "${configure[@]}"; else "${configure[@]}" >/dev/null; fi
   cmake --build "$build" -j "$jobs" --target gcrecomp_recompiler gcrecomp_gp torecomp_overlay torecomp_overlay_core torecomp_imgui gcrecomp_runtime gcrecomp_gx gcrecomp_audio gcrecomp_input
 fi
 # The overlay (libtorecomp_overlay, its manifest core and Dear ImGui) follows gcrecomp_gp, which uses it; the player's
