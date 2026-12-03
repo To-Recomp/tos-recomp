@@ -24,7 +24,9 @@
 #                     runs on any distribution whatever the soname of those libraries. Needs their static libraries
 #                     (Ubuntu: libstdc++ and the -dev packages; Fedora: libstdc++-static, bzip2-static, xz-static, libzstd-static)
 #   --licenses DIR    licence files of what is linked into tos-prepare (the disc codecs), copied to licenses/
-#   --preset N        xz preset of the payload, 0..9 with extreme (default 9: the smallest, about 2 minutes per 400 MB)
+#   --preset N        xz preset of the payload, 0..9 with extreme (default 9: the smallest)
+#   --threads N       xz threads packing the payload (default 4: about 55 s per 360 MB instead of 97 s, 0.9% larger; 1 is
+#                     one stream, the smallest output, about 2 minutes per 400 MB; 0 = all cores)
 #   --prepare-exe F   windows: the tos-prepare.exe to ship (built with MSVC in release.yml: statically linked, with the disc
 #                     codecs inside: cmake -S prepare ... -DTOS_PREPARE_STATIC_CODECS=ON, see docs/RELEASING.md)
 #   --payload-tool F  windows: the tos-payload.exe built next to it (cmake --build ... --target tos-payload)
@@ -33,7 +35,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
 version=; out=; gcrecomp="$here/../gcrecomp"; common="$here/../common"; build="${TMPDIR:-/var/tmp}/tos-release-build"; jobs=4; portable=0
-platform=linux; zig_dist=; zig=; prepare_exe=; payload_tool=; licenses=; trim=1; preset=9; linux_target=x86_64-linux-gnu.2.31
+platform=linux; zig_dist=; zig=; prepare_exe=; payload_tool=; licenses=; trim=1; preset=9; threads=4; linux_target=x86_64-linux-gnu.2.31
 PYTHON="${PYTHON:-python3}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -53,6 +55,7 @@ while [ $# -gt 0 ]; do
     --payload-tool) payload_tool="$2"; shift 2 ;;
     --licenses) licenses="$2"; shift 2 ;;
     --preset) preset="$2"; shift 2 ;;
+    --threads) threads="$2"; shift 2 ;;
     -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -110,7 +113,7 @@ rm -f "$payload/toolkit/licenses/"*.pdb 2>/dev/null || true
 cp "$prepare_exe" "$build/tos-prepare-base$exe"
 [ "$platform" = linux ] && strip "$build/tos-prepare-base" 2>/dev/null || true
 "$payload_tool" attach --exe "$(native "$build/tos-prepare-base$exe")" --dir "$(native "$payload")" \
-  --out "$(native "$stage/tos-prepare$exe")" --preset "$preset"
+  --out "$(native "$stage/tos-prepare$exe")" --preset "$preset" --threads "$threads"
 chmod 755 "$stage/tos-prepare$exe"
 
 # Start program, manifest, licences.
