@@ -221,13 +221,27 @@ jobs:
       - name: Zig
         run: tos-recomp/scripts/fetch-zig.sh --host x86_64-windows --out "$RUNNER_TEMP/zig" --check-index
 
+      # The build and Zig's cache are many small files: on the runner's C: drive, with Defender scanning each one, a
+      # Windows build took 13 silent minutes before the first compile. Work on the D: drive (RUNNER_TEMP) and keep the
+      # build folders out of Defender's real-time scan (a failure to set it is not a failure of the build).
+      - name: Faster build folders
+        shell: pwsh
+        run: |
+          try {
+            Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, "$env:LOCALAPPDATA\zig"
+            Write-Host "Defender exclusions set"
+          } catch { Write-Host "no Defender exclusion: $_" }
+          "ZIG_GLOBAL_CACHE_DIR=$env:RUNNER_TEMP\zig-global-cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TOS_VERBOSE=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Build the archive
         run: |
           zdir="$(ls -d "$RUNNER_TEMP"/zig/zig-x86_64-windows-*/)"
           start=$SECONDS
           tos-recomp/scripts/package-release.sh --platform windows --version "${{ steps.version.outputs.version }}" \
             --out "$PWD/dist" --jobs 4 --zig-dist "$zdir" --prepare-exe build-prepare/Release/tos-prepare.exe \
-            --payload-tool build-prepare/Release/tos-payload.exe --licenses codec-licenses
+            --payload-tool build-prepare/Release/tos-payload.exe --licenses codec-licenses \
+            --build "$RUNNER_TEMP/tos-release-build"
           echo "packaging took $((SECONDS - start)) s"
 
       - name: Check the archive

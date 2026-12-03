@@ -71,9 +71,12 @@ with_zig=$((windows + linux_zig))
 toolchain=()
 [ "$with_zig" = 1 ] && toolchain=(-DCMAKE_TOOLCHAIN_FILE="$(native "$here/packaging/zig-toolchain.cmake")")
 if [ "$do_build" = 1 ]; then
+  # TOS_VERBOSE=1 shows the configure output (CI sets it: a silent configure hid where a Windows build spent minutes).
+  configure_out=/dev/null
+  [ -n "${TOS_VERBOSE:-}" ] && configure_out=/dev/stdout
   cmake -S "$(native "$gcrecomp")" -B "$(native "$build")" -G Ninja -DCMAKE_BUILD_TYPE=Release "${toolchain[@]}" \
     -DGCRECOMP_BUILD_EXAMPLE=OFF -DGCRECOMP_BUILD_TESTS=OFF -DBUILD_TESTING=OFF -DGCRECOMP_FETCH_SDL3="$fetch_sdl3" \
-    -DGCRECOMP_OVERLAY_DIR="$(native "$overlay")" -DCMAKE_DISABLE_FIND_PACKAGE_nlohmann_json=ON >/dev/null
+    -DGCRECOMP_OVERLAY_DIR="$(native "$overlay")" -DCMAKE_DISABLE_FIND_PACKAGE_nlohmann_json=ON >"$configure_out"
   cmake --build "$build" -j "$jobs" --target gcrecomp_recompiler gcrecomp_gp torecomp_overlay torecomp_overlay_core torecomp_imgui gcrecomp_runtime gcrecomp_gx gcrecomp_audio gcrecomp_input
 fi
 # The overlay (libtorecomp_overlay, its manifest core and Dear ImGui) follows gcrecomp_gp, which uses it; the player's
