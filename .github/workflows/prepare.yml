@@ -18,10 +18,10 @@ jobs:
   linux:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tos-recomp
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: To-Recomp/common
           path: common
@@ -37,10 +37,10 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tos-recomp
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: To-Recomp/common
           path: common
