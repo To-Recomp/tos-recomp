@@ -189,10 +189,6 @@ class VerifyStage : public Stage {
           ctx.rep.warn(u8(f.path) + " is a known dump of " + f.id.release->title + ", a release that has not been tested yet: " +
                        "the build may fail or the game may not work.");
         }
-        if (f.id.level != torecomp::Level::Unknown && effective_status(f.id) == "alpha" && !f.id.release->tested) {
-          ctx.rep.warn(u8(f.path) + " is a known dump of " + f.id.release->title + ": the build was checked by scripted runs (it reaches "
-                       "the opening scene, loads saves and changes disc) but nobody has played it through yet, so expect rough edges.");
-        }
         ctx.rep.log(u8(f.path) + ": " + torecomp::to_string(f.id.level) + ", " + f.id.release->title + ", disc " +
                     std::to_string(f.id.disc->disc_number + 1) + ", " + f.format);
       } catch (const torecomp::Error& e) {
