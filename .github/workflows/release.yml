@@ -6,6 +6,11 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+  # The caches below are only readable from the default branch (or the same ref): a tag build gets them from a run on main.
+  # A scheduled run keeps them from being evicted (GitHub drops a cache not used for 7 days).
+  schedule:
+    - cron: "23 4 * * 1,4"
   pull_request:
     paths:
       - ".github/workflows/release.yml"
@@ -65,8 +70,19 @@ jobs:
         run: tos-recomp/tests/manifest-check.sh
 
       # The pinned Zig (packaging/zig.pin): the compiler that builds the toolkit here and the one packed into tos-prepare.
+      # Zig's global cache holds its runtime libraries for the target and every object it compiled (content-addressed, so a
+      # restored entry is only used for the same inputs); the download of Zig itself is kept next to it.
+      - name: Cache Zig's downloads and build products
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/zig-global-cache
+            ${{ runner.temp }}/zig-download
+          key: zig-linux-${{ hashFiles('tos-recomp/packaging/zig.pin') }}-${{ github.sha }}
+          restore-keys: |
+            zig-linux-${{ hashFiles('tos-recomp/packaging/zig.pin') }}-
       - name: Zig
-        run: tos-recomp/scripts/fetch-zig.sh --host x86_64-linux --out "$RUNNER_TEMP/zig" --check-index
+        run: tos-recomp/scripts/fetch-zig.sh --host x86_64-linux --out "$RUNNER_TEMP/zig" --cache "$RUNNER_TEMP/zig-download" --check-index
 
       - name: Licences of the codecs
         run: |
@@ -78,6 +94,7 @@ jobs:
       - name: Build the archive
         env:
           TOS_VERBOSE: "1"
+          ZIG_GLOBAL_CACHE_DIR: ${{ runner.temp }}/zig-global-cache  # Zig's own cache (restored above); not set for the smoke test
         run: |
           zdir="$(ls -d "$RUNNER_TEMP"/zig/zig-x86_64-linux-*/)"
           /usr/bin/time -v tos-recomp/scripts/package-release.sh --version "${{ steps.version.outputs.version }}" --out "$PWD/dist" \
@@ -189,6 +206,21 @@ jobs:
           if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y --no-progress; if ($LASTEXITCODE -ne 0) { exit 1 } }
           ninja --version
 
+      # vcpkg builds the four codecs from source (about 100 s); its binary cache keeps the result. vcpkg checks the ABI hash
+      # of each package itself, so a cache from another compiler or vcpkg version is simply not used.
+      - name: Cache the codecs built by vcpkg
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-binary-cache
+          key: vcpkg-codecs-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            vcpkg-codecs-${{ runner.os }}-
+      - name: vcpkg binary cache folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\vcpkg-binary-cache" | Out-Null
+          "VCPKG_DEFAULT_BINARY_CACHE=$env:RUNNER_TEMP\vcpkg-binary-cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       # tos-prepare.exe: MSVC, static runtime, the disc codecs (zlib, bzip2, liblzma, zstd) linked in from vcpkg,
       # so the player needs nothing installed.
       - name: Disc codecs (static, from vcpkg)
@@ -220,12 +252,24 @@ jobs:
           done
 
       # The pinned Zig (packaging/zig.pin): the compiler that builds the toolkit here, and the one packed into tos-prepare.exe.
+      # Zig's global cache holds its runtime libraries for the target and every object it compiled (content-addressed, so a
+      # restored entry is only used for the same inputs); the download of Zig itself is kept next to it.
+      - name: Cache Zig's downloads and build products
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}\zig-global-cache
+            ${{ runner.temp }}\zig-download
+          key: zig-windows-${{ hashFiles('tos-recomp/packaging/zig.pin') }}-${{ github.sha }}
+          restore-keys: |
+            zig-windows-${{ hashFiles('tos-recomp/packaging/zig.pin') }}-
       - name: Zig
-        run: tos-recomp/scripts/fetch-zig.sh --host x86_64-windows --out "$RUNNER_TEMP/zig" --check-index
+        run: tos-recomp/scripts/fetch-zig.sh --host x86_64-windows --out "$RUNNER_TEMP/zig" --cache "$RUNNER_TEMP/zig-download" --check-index
 
       - name: Build the archive
         env:
           TOS_VERBOSE: "1"  # show the toolkit's configure output: a silent configure hid where the time went
+          ZIG_GLOBAL_CACHE_DIR: ${{ runner.temp }}\zig-global-cache  # Zig's own cache (restored above); not set for the smoke test
         run: |
           zdir="$(ls -d "$RUNNER_TEMP"/zig/zig-x86_64-windows-*/)"
           start=$SECONDS
