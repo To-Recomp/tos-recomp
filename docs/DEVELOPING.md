@@ -83,6 +83,10 @@ Nothing used to debug the game should be a throwaway: add it under `scripts/` (o
 
 The runtime's own diagnostics are environment variables, listed in `scripts/run.sh` (`TOS_SCRIPT`, `TOS_SCREENSHOT_DIR`, `GP_TRACE`, `GP_DUMP_TEX`, ...).
 
+### A performance test on another machine
+
+`scripts/make-perf-pack.sh --data DIR --card FILE --perf-watch gcrecomp/tools/perf-watch.py --out pack.zip` packs a prepared game folder (`bin/tos_game`, `game/`) and a memory card with `packaging/perf-test/` (`run-test.sh`, `summarize.py`, `README.txt`). On the other machine: unzip, `./run-test.sh --label NAME`, play the scene, quit; the script writes `result-<time>-<label>.zip` (the game's per-second `[bench]` lines, CPU/GPU log from `perf-watch.py`, the machine's CPU, memory and GPU, F10 bundles, a summary) to send back. `--threads 0|1|2`, `--no-hw-fma` and `--fresh-card` select the mode to compare. The pack holds the disc files: it stays private (never in git, never in a release). `tests/perf-pack.sh` runs the whole chain with a stand-in game.
+
 ## 5. Conventions
 
 - English for code, commits, issues. GPL v3 for this repository, MIT for the `gcrecomp` fork. Sign every commit (`git commit -s`): a CI check enforces it.
