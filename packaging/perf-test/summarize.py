@@ -59,9 +59,20 @@ def main():
         parts = [f"{label} {mean(rs, lambda r: per_frame(r, key)):.2f}" for label, key in breakdown if all(key in r for r in rs)]
         if parts:
             print("  ms per frame: " + ";  ".join(parts))
-        crit = [f"{label}: {mean(rs, lambda r: num(r[key])):.2f}" for key, label in timeline_fields if all(key in r for r in rs)]
+        # What a draw costs (the frames are made of 8-9 vertex draws, so the per-draw cost is what the threads add up): microseconds per draw.
+        per_draw = [f"{label} {mean(rs, lambda r: num(r[key]) * 1000 / max(1.0, num(r['draws']))):.3f}" for label, key in
+                    [("parse thread", "parse_ms"), ("GL thread (draw_ms)", "draw_ms"), ("  of which apply state (includes the flush it triggers)", "apply_ms"),
+                     ("  add to batch", "add_ms"), ("  flush", "flush_ms"), ("guest waiting in syncs", "pipe_sync_ms")]
+                    if all(key in r and "draws" in r for r in rs)]
+        if per_draw:
+            print("  microseconds per draw: " + ";  ".join(per_draw))
+        gpu = [num(r["gpu_ms"]) for r in rs if "gpu_ms" in r]
+        if gpu:
+            print(f"  GPU time of a frame's draws (timer query): {st.mean(gpu):.2f} ms")
+        timed = [r for r in rs if num(r.get("crit_frames", "0")) > 0]  # seconds in which the timeline matched at least one frame
+        crit = [f"{label}: {st.median(num(r[key]) for r in timed):.2f}" for key, label in timeline_fields if timed and all(key in r for r in timed)]
         if crit:
-            print("  frame timeline (ms per frame):")
+            print("  frame timeline (ms per frame, median of the seconds):")
             for c in crit:
                 print("    " + c)
     timeline = "".join("3" if x < 35 else ("6" if x >= 57 else "m") for x in fps)
