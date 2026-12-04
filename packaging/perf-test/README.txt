@@ -17,6 +17,10 @@ Options (all optional):
   --threads 0|1|2   2 (default) is the new pipeline (parse thread + GL thread); 0 is the old single thread: to compare, run the
                     same route once with each, with a different --label
   --no-hw-fma       turns the hardware FMA3 path off (if the game crashes at once on an old CPU, try it and tell me)
+  --eager-flush     ends a batch of draws at every register change, as the older builds did
+  --no-simd-light   lights the vertices one at a time instead of four at a time
+  --no-persistent   uploads the vertices the old way (one buffer map per batch) instead of the persistent mapped buffers: to compare
+                    on a slow GPU/driver, run the same route once with and once without, with different --label names
   --windowed        starts in a window (the default here); edit settings.toml to change it for good
   --fresh-card      starts again from the original card (the working card in work/ keeps your progress between runs)
 
