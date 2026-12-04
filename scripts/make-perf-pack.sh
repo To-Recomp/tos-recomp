@@ -40,6 +40,7 @@ cp -al "$data/bin/tos_game" "$root/bin/tos_game" 2>/dev/null || cp -a "$data/bin
 cp "$card" "$root/card/card-a.raw"
 cp "$watch" "$root/perf-watch.py"
 cp "$here/packaging/perf-test/run-test.sh" "$here/packaging/perf-test/summarize.py" "$here/packaging/perf-test/README.txt" "$root/"
+cp "$here/packaging/recomplauncher.json" "$root/recomplauncher.json"  # the manifest the overlay reads
 chmod +x "$root/run-test.sh" "$root/perf-watch.py" "$root/summarize.py" "$root/bin/tos_game"
 printf '[video]\nfullscreen = false\nstats = "fps"\n' > "$root/settings.toml"
 {
