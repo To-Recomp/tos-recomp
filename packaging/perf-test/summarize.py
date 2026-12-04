@@ -31,12 +31,39 @@ def main():
         return num(r[key]) / max(1.0, num(r["fps"]))
 
     heavy = [r for r in rows if "draws" in r and num(r["draws"]) / max(1.0, num(r["fps"])) > 12000]
-    if heavy:
-        print(f"heavy seconds (more than 12 000 draws a frame): {len(heavy)}   mean fps {st.mean(num(r['fps']) for r in heavy):.1f}"
-              f"   mean draws/frame {st.mean(num(r['draws']) / num(r['fps']) for r in heavy):.0f}")
-        if all("cpu" in r for r in heavy):
-            print(f"  process CPU {st.mean(num(r['cpu']) for r in heavy):.0f}%   parse {st.mean(per_frame(r, 'parse_ms') for r in heavy):.1f} ms/frame"
-                  f"   draw {st.mean(per_frame(r, 'draw_ms') for r in heavy):.1f} ms/frame")
+
+    def mean(rs, f):
+        vals = [f(r) for r in rs]
+        return st.mean(vals) if vals else 0.0
+
+    # Where the time of a frame goes, per class of seconds: the milliseconds of each stage per presented frame (the bench line has
+    # them per second), and the frame timeline fields of the newer builds (crit_*: the guest's time to write a frame's commands, how long
+    # the guest waited for the GPU thread, how long the parse thread and the GL thread were still busy after the guest had finished).
+    breakdown = [("parse", "parse_ms"), ("draw (GL thread)", "draw_ms"), ("  apply state", "apply_ms"), ("  add to batch", "add_ms"),
+                 ("  flush (upload+GL)", "flush_ms"), ("guest wait (syncs)", "pipe_sync_ms"), ("swap", "swap_ms"), ("readback", "readback_ms"),
+                 ("ring wait", "ringwait_ms")]
+    timeline_fields = [("crit_guest_ms", "guest: commands of a frame"), ("crit_wait_ms", "guest: waiting in syncs"),
+                       ("crit_parse_ms", "parse thread still busy after the guest finished"), ("crit_gl_ms", "GL thread still busy after the parse thread"),
+                       ("overlap_ms", "parse and GL working on the same frame at once"), ("ahead_ms", "parse started before the guest finished"),
+                       ("crit_swap_ms", "swap"), ("crit_lat_ms", "last command written -> frame submitted")]
+    classes = [("heavy (>12000 draws/frame)", heavy), ("below 35 fps", [r for r in rows if num(r["fps"]) < 35]),
+               ("57+ fps", [r for r in rows if num(r["fps"]) >= 57])]
+    for name, rs in classes:
+        if not rs:
+            continue
+        print(f"{name}: {len(rs)} seconds   mean fps {mean(rs, lambda r: num(r['fps'])):.1f}"
+              f"   draws/frame {mean(rs, lambda r: num(r.get('draws', '0')) / max(1.0, num(r['fps']))):.0f}"
+              f"   vertices/frame {mean(rs, lambda r: num(r.get('verts', '0')) / max(1.0, num(r['fps']))):.0f}"
+              f"   GL draw calls/frame {mean(rs, lambda r: num(r.get('gldraws', '0')) / max(1.0, num(r['fps']))):.0f}"
+              f"   process CPU {mean(rs, lambda r: num(r.get('cpu', '0'))):.0f}%   idle {mean(rs, lambda r: num(r.get('idle', '0'))):.0f}%")
+        parts = [f"{label} {mean(rs, lambda r: per_frame(r, key)):.2f}" for label, key in breakdown if all(key in r for r in rs)]
+        if parts:
+            print("  ms per frame: " + ";  ".join(parts))
+        crit = [f"{label}: {mean(rs, lambda r: num(r[key])):.2f}" for key, label in timeline_fields if all(key in r for r in rs)]
+        if crit:
+            print("  frame timeline (ms per frame):")
+            for c in crit:
+                print("    " + c)
     timeline = "".join("3" if x < 35 else ("6" if x >= 57 else "m") for x in fps)
     print("timeline (6 = 57+ fps, m = between, 3 = under 35):")
     for i in range(0, len(timeline), 100):

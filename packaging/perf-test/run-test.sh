@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Run the game once with the performance counters on, keep every log, and pack them into one zip to send back.
 #
-#   ./run-test.sh [--threads 0|1|2] [--no-hw-fma] [--windowed] [--fresh-card] [--label NAME]
+#   ./run-test.sh [--threads 0|1|2] [--no-hw-fma] [--no-persistent] [--eager-flush] [--no-simd-light] [--windowed] [--fresh-card] [--label NAME]
 #
 #   --threads N     GCRECOMP_GP_THREADS: 0 one thread (old path), 1 one render thread, 2 (default) parse thread + GL thread
 #   --no-hw-fma     GCRECOMP_HW_FMA=0: software fused multiply-add instead of the CPU's FMA3
+#   --eager-flush   GCRECOMP_GL_EAGER_FLUSH=1: a batch ends at every register change, as before (instead of only at a GL state change)
+#   --no-simd-light GCRECOMP_GP_SIMD_LIGHT=0: light one vertex at a time instead of four
+#   --no-persistent GCRECOMP_GL_PERSISTENT=0: the old per-batch buffer uploads instead of the persistent mapped vertex/index buffers
 #   --windowed      start in a window (fullscreen = false in settings.toml; edit settings.toml for good)
 #   --fresh-card    start again from card/card-a.raw (otherwise the working card in work/ keeps your progress between runs)
 #   --label NAME    a word in the result's name (the machine, the mode)
@@ -14,11 +17,14 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-threads=2; hw_fma=1; windowed=0; fresh=0; label="test"
+threads=2; hw_fma=1; persistent=1; eager=0; simd=1; windowed=0; fresh=0; label="test"
 while [ $# -gt 0 ]; do
   case "$1" in
     --threads) threads="$2"; shift 2 ;;
     --no-hw-fma) hw_fma=0; shift ;;
+    --no-persistent) persistent=0; shift ;;
+    --eager-flush) eager=1; shift ;;
+    --no-simd-light) simd=0; shift ;;
     --windowed) windowed=1; shift ;;
     --fresh-card) fresh=1; shift ;;
     --label) label="$2"; shift 2 ;;
@@ -37,7 +43,7 @@ if [ "$fresh" = 1 ] || [ ! -f work/card-a.raw ]; then cp card/card-a.raw work/ca
 if [ "$windowed" = 1 ]; then printf '[video]\nfullscreen = false\nstats = "fps"\n' > settings.toml; fi
 
 {
-  echo "== run: threads=$threads hw_fma=$hw_fma windowed=$windowed fresh_card=$fresh label=$label"
+  echo "== run: threads=$threads hw_fma=$hw_fma persistent_buffers=$persistent eager_flush=$eager simd_light=$simd windowed=$windowed fresh_card=$fresh label=$label"
   echo "== date: $(date -Is)"
   echo "== uname: $(uname -a)"
   grep -E '^(PRETTY_NAME|VERSION)=' /etc/os-release 2>/dev/null
@@ -52,7 +58,7 @@ if [ "$windowed" = 1 ]; then printf '[video]\nfullscreen = false\nstats = "fps"\
 } > "$run/system.txt" 2>&1
 
 export GCRECOMP_BENCH=1 GCRECOMP_BENCH_VSYNC=1 GCRECOMP_DIAG_DIR="$PWD/$run/diag" GCRECOMP_CARD_IMAGE="$PWD/work/card-a.raw"
-export GCRECOMP_GP_THREADS="$threads" GCRECOMP_HW_FMA="$hw_fma"
+export GCRECOMP_GP_THREADS="$threads" GCRECOMP_HW_FMA="$hw_fma" GCRECOMP_GL_PERSISTENT="$persistent" GCRECOMP_GL_EAGER_FLUSH="$eager" GCRECOMP_GP_SIMD_LIGHT="$simd"
 
 echo "Starting the game. Play to the scene you were asked to test, then quit the game normally (its menu or Alt+F4)."
 echo "Logs: $run"
