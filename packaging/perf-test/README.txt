@@ -18,6 +18,9 @@ Options (all optional):
                     same route once with each, with a different --label
   --no-hw-fma       turns the hardware FMA3 path off (if the game crashes at once on an old CPU, try it and tell me)
   --eager-flush     ends a batch of draws at every register change, as the older builds did
+  --gpu-light       EXPERIMENTAL: the lighting of the vertices is done by the graphics card (the vertex shader) instead of the processor. Compare
+                    fps and the CPU use with a plain run (different --label), and look at the pictures: characters in shadow, spotlights, shiny
+                    (specular) surfaces and anything lit may look slightly different; tell me what you see
   --no-simd-light   lights the vertices one at a time instead of four at a time
   --no-persistent   uploads the vertices the old way (one buffer map per batch) instead of the persistent mapped buffers: to compare
                     on a slow GPU/driver, run the same route once with and once without, with different --label names

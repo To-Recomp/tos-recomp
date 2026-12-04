@@ -60,12 +60,27 @@ def main():
         if parts:
             print("  ms per frame: " + ";  ".join(parts))
         # What a draw costs (the frames are made of 8-9 vertex draws, so the per-draw cost is what the threads add up): microseconds per draw.
-        per_draw = [f"{label} {mean(rs, lambda r: num(r[key]) * 1000 / max(1.0, num(r['draws']))):.3f}" for label, key in
+        # The heavy class is the mean of the seconds' ratios, as before; the others are the sums over the seconds (a second with almost no draws
+        # would otherwise dominate the mean of ratios).
+        def per_draw_us(key):
+            if name.startswith("heavy"):
+                return mean(rs, lambda r: num(r[key]) * 1000 / max(1.0, num(r["draws"])))
+            draws = sum(num(r["draws"]) for r in rs)
+            return sum(num(r[key]) for r in rs) * 1000 / draws if draws else 0.0
+
+        per_draw = [f"{label} {per_draw_us(key):.3f}" for label, key in
                     [("parse thread", "parse_ms"), ("GL thread (draw_ms)", "draw_ms"), ("  of which apply state (includes the flush it triggers)", "apply_ms"),
                      ("  add to batch", "add_ms"), ("  flush", "flush_ms"), ("guest waiting in syncs", "pipe_sync_ms")]
                     if all(key in r and "draws" in r for r in rs)]
         if per_draw:
             print("  microseconds per draw: " + ";  ".join(per_draw))
+        if all("gpulight_draws" in r for r in rs):
+            gl = sum(num(r["gpulight_draws"]) for r in rs)
+            fb = sum(num(r["gpulight_fallback_draws"]) for r in rs)
+            draws = sum(num(r["draws"]) for r in rs)
+            if gl or fb:
+                print(f"  GPU lighting (experimental): {gl:.0f} draws lit by the vertex shader ({100 * gl / max(1.0, draws):.0f}% of the draws), "
+                      f"{fb:.0f} lit draws stayed on the CPU path")
         gpu = [num(r["gpu_ms"]) for r in rs if "gpu_ms" in r]
         if gpu:
             print(f"  GPU time of a frame's draws (timer query): {st.mean(gpu):.2f} ms")
