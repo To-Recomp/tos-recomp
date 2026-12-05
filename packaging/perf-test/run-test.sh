@@ -62,8 +62,9 @@ if [ "$windowed" = 1 ]; then printf '[video]\nfullscreen = false\nstats = "fps"\
 export GCRECOMP_BENCH=1 GCRECOMP_BENCH_VSYNC=1 GCRECOMP_DIAG_DIR="$PWD/$run/diag" GCRECOMP_CARD_IMAGE="$PWD/work/card-a.raw"
 export GCRECOMP_GP_THREADS="$threads" GCRECOMP_HW_FMA="$hw_fma" GCRECOMP_GL_PERSISTENT="$persistent" GCRECOMP_GL_EAGER_FLUSH="$eager" GCRECOMP_GP_SIMD_LIGHT="$simd" GCRECOMP_GPU_LIGHT="$gpu_light"
 # The in-game overlay (the fps counter of settings.toml: stats = "fps", and the F1 settings menu) exists only when the game has its
-# manifest, as the launcher's start script gives it. The game also wants an unlimited stack (packaging/tos-start).
-export TOREC_MANIFEST="$PWD/recomplauncher.json"
+# manifest, and settings.toml / input.toml are read and saved (by the overlay too) only in the folder RECOMPLAUNCHER_DATA names:
+# the launcher's start script (packaging/tos-start) exports both. The game also wants an unlimited stack.
+export TOREC_MANIFEST="$PWD/recomplauncher.json" RECOMPLAUNCHER_DATA="$PWD"
 ulimit -s unlimited 2>/dev/null || true
 
 echo "Starting the game. Play to the scene you were asked to test, then quit the game normally (its menu or Alt+F4)."
