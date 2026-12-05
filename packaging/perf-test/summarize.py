@@ -81,6 +81,14 @@ def main():
             if gl or fb:
                 print(f"  GPU lighting (experimental): {gl:.0f} draws lit by the vertex shader ({100 * gl / max(1.0, draws):.0f}% of the draws), "
                       f"{fb:.0f} lit draws stayed on the CPU path")
+        if all("gpuxform_draws" in r for r in rs):
+            xf = sum(num(r["gpuxform_draws"]) for r in rs)
+            fb = sum(num(r["gpuxform_fallback_draws"]) for r in rs)
+            if xf or fb:
+                reasons = ", ".join(f"{label} {sum(num(r.get(key, '0')) for r in rs):.0f}" for label, key in
+                                    [("per-vertex texture matrix", "gpuxform_fb_tex_matrix_index"), ("lines/points", "gpuxform_fb_primitive"), ("other", "gpuxform_fb_other")])
+                print(f"  GPU transform (experimental): {xf:.0f} draws transformed by the vertex shader ({100 * xf / max(1.0, xf + fb):.0f}% of the draws), "
+                      f"{fb:.0f} stayed on the CPU path ({reasons})")
         gpu = [num(r["gpu_ms"]) for r in rs if "gpu_ms" in r]
         if gpu:
             print(f"  GPU time of a frame's draws (timer query): {st.mean(gpu):.2f} ms")

@@ -16,8 +16,9 @@ cat > "$tmp/data/bin/tos_game" <<'STUB'
 [ "$1" = game/sys/main.dol ] && [ "$2" = game/files ] || { echo "bad arguments: $*" >&2; exit 3; }
 [ "$GCRECOMP_BENCH" = 1 ] && [ "$GCRECOMP_GP_THREADS" = "${EXPECT_THREADS:-2}" ] && [ -f "$GCRECOMP_CARD_IMAGE" ] && [ "$RECOMPLAUNCHER_DATA" = "$PWD" ] && [ -f "$TOREC_MANIFEST" ] && [ -f "$RECOMPLAUNCHER_DATA/settings.toml" ] || { echo "bad environment" >&2; exit 4; }
 echo played >> "$GCRECOMP_CARD_IMAGE"
+echo "[env] xform=$GCRECOMP_GPU_XFORM light=$GCRECOMP_GPU_LIGHT"
 for t in 1 2 3; do
-  echo "[bench] t=$t.0 fps=$((60 - t * 10)).00 retrace=59.99 draws=$((t * 100000)) verts=1 parse_ms=100 draw_ms=50 cpu=60% idle=40%"
+  echo "[bench] t=$t.0 fps=$((60 - t * 10)).00 retrace=59.99 draws=$((t * 100000)) verts=1 parse_ms=100 draw_ms=50 cpu=60% idle=40% gpuxform_draws=$((t * 90000)) gpuxform_fallback_draws=$((t * 10000)) gpuxform_fb_tex_matrix_index=0 gpuxform_fb_primitive=$((t * 10000)) gpuxform_fb_other=0"
   sleep 1
 done
 STUB
@@ -39,4 +40,9 @@ res="$(compgen -G "result-*-unit.*" | head -1 || true)"
 [ -n "$res" ] || { echo "FAIL: no result archive"; exit 1; }
 cmp -s card/card-a.raw "$tmp/card.raw" || { echo "FAIL: the original card was modified"; exit 1; }
 grep -q played work/card-a.raw || { echo "FAIL: the game did not get the working card"; exit 1; }
+grep -q '^\[env\] xform=0 light=0' "$run/game.log" || { echo "FAIL: the plain run set a GPU flag"; exit 1; }
+grep -q 'GPU transform (experimental): 270000 draws' "$run/summary.txt" || { cat "$run/summary.txt"; echo "FAIL: summary of the GPU transform"; exit 1; }
+# --gpu-xform alone is the whole mode: it includes the GPU lighting
+./run-test.sh --label xf --gpu-xform > "$tmp/run-xf.out" 2>&1 || { cat "$tmp/run-xf.out"; echo "FAIL: run-test.sh --gpu-xform"; exit 1; }
+grep -q '^\[env\] xform=1 light=1' logs/*-xf/game.log || { echo "FAIL: --gpu-xform did not set GCRECOMP_GPU_XFORM and GCRECOMP_GPU_LIGHT"; exit 1; }
 echo "perf-pack test passed ($res)"
