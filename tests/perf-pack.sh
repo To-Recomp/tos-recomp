@@ -14,7 +14,7 @@ cat > "$tmp/data/bin/tos_game" <<'STUB'
 #!/usr/bin/env bash
 # a stand-in: checks its arguments and environment, writes the card, prints bench lines
 [ "$1" = game/sys/main.dol ] && [ "$2" = game/files ] || { echo "bad arguments: $*" >&2; exit 3; }
-[ "$GCRECOMP_BENCH" = 1 ] && [ "$GCRECOMP_GP_THREADS" = "${EXPECT_THREADS:-2}" ] && [ -f "$GCRECOMP_CARD_IMAGE" ] || { echo "bad environment" >&2; exit 4; }
+[ "$GCRECOMP_BENCH" = 1 ] && [ "$GCRECOMP_GP_THREADS" = "${EXPECT_THREADS:-2}" ] && [ -f "$GCRECOMP_CARD_IMAGE" ] && [ "$RECOMPLAUNCHER_DATA" = "$PWD" ] && [ -f "$TOREC_MANIFEST" ] && [ -f "$RECOMPLAUNCHER_DATA/settings.toml" ] || { echo "bad environment" >&2; exit 4; }
 echo played >> "$GCRECOMP_CARD_IMAGE"
 for t in 1 2 3; do
   echo "[bench] t=$t.0 fps=$((60 - t * 10)).00 retrace=59.99 draws=$((t * 100000)) verts=1 parse_ms=100 draw_ms=50 cpu=60% idle=40%"
