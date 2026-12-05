@@ -21,6 +21,13 @@ Options (all optional):
   --gpu-light       EXPERIMENTAL: the lighting of the vertices is done by the graphics card (the vertex shader) instead of the processor. Compare
                     fps and the CPU use with a plain run (different --label), and look at the pictures: characters in shadow, spotlights, shiny
                     (specular) surfaces and anything lit may look slightly different; tell me what you see
+  --gpu-xform       EXPERIMENTAL, includes --gpu-light: the graphics card also does the transform of the vertices (model/view matrices,
+                    projection, depth, texture coordinates): the processor only decodes them. The command is just
+                      ./run-test.sh --label gpuxform --gpu-xform
+                    Compare fps, the CPU use and the "microseconds per draw" of the summary with a plain run and a --gpu-light run, and look
+                    for: flickering or fighting surfaces where two layers touch (stage decals, shadows on the floor, water, a character's
+                    outline), things too close to the camera disappearing or stretching, text and menus (2D), particle sprites and lines,
+                    and textures that slide on moving surfaces (reflections, scrolling water); tell me what you see
   --no-simd-light   lights the vertices one at a time instead of four at a time
   --no-persistent   uploads the vertices the old way (one buffer map per batch) instead of the persistent mapped buffers: to compare
                     on a slow GPU/driver, run the same route once with and once without, with different --label names
