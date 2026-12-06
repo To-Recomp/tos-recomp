@@ -2,7 +2,7 @@
 """One line per run of the logs fetched by scripts/fetch-windows-logs.sh: label, options, how long it ran, and the frame rate
 the game measured itself (the [bench] lines of game.err.log), to compare modes played over the same route.
 
-    scripts/summarize-windows-logs.py [LOGS_DIR] [--from SECONDS] [--to SECONDS] [--last N]
+    scripts/summarize-windows-logs.py [LOGS_DIR] [--from SECONDS] [--to SECONDS] [--last N] [--min-draws N]
 
 --from/--to keep only the samples between those game times (default from 20: the first seconds are the game loading), so that
 two runs can be compared on the same part of the route. LOGS_DIR defaults to ~/.local/share/tos-recomp/windows-logs."""
@@ -47,6 +47,7 @@ def main():
     ap.add_argument('--from', dest='t0', type=float, default=20)
     ap.add_argument('--to', dest='t1', type=float, default=1e9)
     ap.add_argument('--last', type=int, default=0)
+    ap.add_argument('--min-draws', type=float, default=0, help='keep only the samples with at least this many draws per second (a heavy scene)')
     a = ap.parse_args()
     runs = sorted(x for x in os.listdir(a.logs) if os.path.isdir(os.path.join(a.logs, x)))
     if a.last:
@@ -56,7 +57,7 @@ def main():
         d = os.path.join(a.logs, r)
         rows = samples(d)
         info = run_info(d)
-        sel = [x for x in rows if a.t0 <= x['t'] <= a.t1]
+        sel = [x for x in rows if a.t0 <= x['t'] <= a.t1 and x.get('draws', 0) >= a.min_draws]
         ran = rows[-1]['t'] if rows else 0
         opt = info.get('options', '') or '-'
         vs = info.get('vsync', '') or '-'
