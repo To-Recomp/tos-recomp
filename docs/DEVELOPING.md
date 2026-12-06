@@ -87,6 +87,18 @@ The runtime's own diagnostics are environment variables, listed in `scripts/run.
 
 `scripts/make-perf-pack.sh --data DIR --card FILE --perf-watch gcrecomp/tools/perf-watch.py --out pack.zip` packs a prepared game folder (`bin/tos_game`, `game/`) and a memory card with `packaging/perf-test/` (`run-test.sh`, `summarize.py`, `README.txt`). On the other machine: unzip, `./run-test.sh --label NAME`, play the scene, quit; the script writes `result-<time>-<label>.zip` (the game's per-second `[bench]` lines, CPU/GPU log from `perf-watch.py`, the machine's CPU, memory and GPU, F10 bundles, a summary) to send back. `--threads 0|1|2`, `--no-hw-fma` and `--fresh-card` select the mode to compare. The pack holds the disc files: it stays private (never in git, never in a release). `tests/perf-pack.sh` runs the whole chain with a stand-in game.
 
+### Playing on a Windows machine, from Linux
+
+For the owner of the discs, on a Windows machine he owns that can be reached over SSH (the `remote-access` setup: an alias such as `win`, `rsync` on the Windows side). Three scripts, run from this repository:
+
+```
+scripts/build-windows-game.sh                    # Zig cross build of the game for x86_64-windows-gnu from extracted/disc1 (work in /var/tmp/tos-win-build)
+scripts/deploy-windows-game.sh --pack /var/tmp/tos-win-build/pack     # sends bin/, game/ (the disc files) and starts the game in the user's session
+scripts/fetch-windows-logs.sh                    # after the session: copies logs\<time>-<label>\ back (game.log with the [bench] lines, machine.txt, exit code)
+```
+
+`build-windows-game.sh` does what `tos-prepare` does (same Zig, same toolkit built for Windows, same flags and link line, read from `toolkit.json`) but from the extracted folder, without the discs; the toolkit's recompiler is a Windows program, so the generated C++ comes from the recompiler of the Linux machine. The Windows folder (`tos-win` in the user's home) gets `run-test.ps1` (`packaging/windows/`), which runs the game with the performance counters on and writes the logs; `start-in-session.ps1` starts it through a one-shot scheduled task so that the window opens on the user's desktop (a program started from the SSH session has none). The pack holds the disc files and the generated game: never commit it or put it in a release. Delete `/var/tmp/tos-win-build` (1.4 GB) when you are done.
+
 ## 5. Conventions
 
 - English for code, commits, issues. GPL v3 for this repository, MIT for the `gcrecomp` fork. Sign every commit (`git commit -s`): a CI check enforces it.
