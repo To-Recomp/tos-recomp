@@ -26,10 +26,5 @@ if ssh "$host" "Get-Process tos_game -ErrorAction SilentlyContinue | Select-Obje
   echo "[logs] the game is still running on $host: the logs below are partial"
 fi
 exclude=(); [ "$diag" = 1 ] || exclude=(--exclude diag/)
-# a transfer that fails on a passing network error is repeated (rsync only sends what is missing)
-for attempt in 1 2 3; do
-  rsync -az "${exclude[@]}" "$host:$dest/logs/" "$out/" && break
-  [ "$attempt" = 3 ] && { echo "[logs] the transfer failed three times" >&2; exit 1; }
-  sleep 3
-done
+rsync -az "${exclude[@]}" "$host:$dest/logs/" "$out/"
 echo "[logs] in $out:"; ls -1 "$out"
