@@ -73,7 +73,7 @@ jobs:
       # Zig's global cache holds its runtime libraries for the target and every object it compiled (content-addressed, so a
       # restored entry is only used for the same inputs); the download of Zig itself is kept next to it.
       - name: Cache Zig's downloads and build products
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ${{ runner.temp }}/zig-global-cache
@@ -209,7 +209,7 @@ jobs:
       # vcpkg builds the four codecs from source (about 100 s); its binary cache keeps the result. vcpkg checks the ABI hash
       # of each package itself, so a cache from another compiler or vcpkg version is simply not used.
       - name: Cache the codecs built by vcpkg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}\vcpkg-binary-cache
           key: vcpkg-codecs-${{ runner.os }}-${{ github.sha }}
@@ -255,7 +255,7 @@ jobs:
       # Zig's global cache holds its runtime libraries for the target and every object it compiled (content-addressed, so a
       # restored entry is only used for the same inputs); the download of Zig itself is kept next to it.
       - name: Cache Zig's downloads and build products
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ${{ runner.temp }}\zig-global-cache
