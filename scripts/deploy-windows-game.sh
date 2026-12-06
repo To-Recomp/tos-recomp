@@ -10,6 +10,8 @@
 #   --dest D      folder on the Windows machine, relative to the user's home (default tos-win). Not C:\...: rsync would
 #                 read that as a host name.
 #   --label NAME  a word in the log folder's name (default windows)
+#   --options S   'NAME=VALUE;NAME=VALUE': environment variables for the game (see packaging/windows/run-test.ps1)
+#   --vsync V     on, off or keep (default): v-sync in settings.toml
 #   --no-start    only send; do not start the game
 #
 # The game starts through a one-shot scheduled task (packaging/windows/start-in-session.ps1) that runs in the logged-in user's session (an SSH session has no desktop,
@@ -19,7 +21,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-pack=; disc="$here/extracted/disc1"; host=win; dest=tos-win; label=windows; start=1
+pack=; disc="$here/extracted/disc1"; host=win; dest=tos-win; label=windows; start=1; options=; vsync=keep
 while [ $# -gt 0 ]; do
   case "$1" in
     --pack) pack="$2"; shift 2 ;;
@@ -27,8 +29,10 @@ while [ $# -gt 0 ]; do
     --host) host="$2"; shift 2 ;;
     --dest) dest="$2"; shift 2 ;;
     --label) label="$2"; shift 2 ;;
+    --options) options="$2"; shift 2 ;;
+    --vsync) vsync="$2"; shift 2 ;;
     --no-start) start=0; shift ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -44,5 +48,5 @@ echo "[deploy] sent to $host:$dest"
 [ "$start" = 1 ] || exit 0
 
 # start-in-session.ps1 registers a one-shot task that runs run-test.ps1 as the logged-in user, in that user's session.
-ssh "$host" "powershell -NoProfile -ExecutionPolicy Bypass -File '$dest/start-in-session.ps1' -Label $label"
+ssh "$host" "powershell -NoProfile -ExecutionPolicy Bypass -File '$dest/start-in-session.ps1' -Label $label -Options '$options' -Vsync $vsync"
 echo "[deploy] started on $host; when the session is over: scripts/fetch-windows-logs.sh --host $host --dest $dest"
