@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the game once with the performance counters on, keep every log, and pack them into one zip to send back.
 #
-#   ./run-test.sh [--threads 0|1|2] [--no-hw-fma] [--no-persistent] [--eager-flush] [--no-simd-light] [--gpu-light] [--gpu-xform] [--windowed] [--fresh-card] [--label NAME]
+#   ./run-test.sh [--threads 0|1|2] [--no-hw-fma] [--no-persistent] [--eager-flush] [--no-simd-light] [--gpu-light] [--gpu-xform] [--screenshots [SECONDS]] [--windowed] [--fresh-card] [--label NAME]
 #
 #   --threads N     GCRECOMP_GP_THREADS: 0 one thread (old path), 1 one render thread, 2 (default) parse thread + GL thread
 #   --no-hw-fma     GCRECOMP_HW_FMA=0: software fused multiply-add instead of the CPU's FMA3
@@ -9,6 +9,7 @@
 #   --gpu-light     GCRECOMP_GPU_LIGHT=1: EXPERIMENTAL, the vertex shader lights the vertices (the CPU no longer does); the picture may differ a little
 #   --gpu-xform     GCRECOMP_GPU_XFORM=1: EXPERIMENTAL, the vertex shader also transforms the vertices (matrices, projection, depth, texture
 #                   coordinates); it includes --gpu-light (the lighting needs the transformed positions): --gpu-xform alone is the whole mode
+#   --screenshots [S] a picture of the window every S seconds (default 5) into logs/<run>/shots/ (PPM, 4-6 MB each: for a short run)
 #   --no-simd-light GCRECOMP_GP_SIMD_LIGHT=0: light one vertex at a time instead of four
 #   --no-persistent GCRECOMP_GL_PERSISTENT=0: the old per-batch buffer uploads instead of the persistent mapped vertex/index buffers
 #   --windowed      start in a window (fullscreen = false in settings.toml; edit settings.toml for good)
@@ -20,7 +21,7 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-threads=2; hw_fma=1; persistent=1; eager=0; simd=1; gpu_light=0; gpu_xform=0; windowed=0; fresh=0; label="test"
+threads=2; hw_fma=1; persistent=1; eager=0; simd=1; gpu_light=0; gpu_xform=0; shots=0; windowed=0; fresh=0; label="test"
 while [ $# -gt 0 ]; do
   case "$1" in
     --threads) threads="$2"; shift 2 ;;
@@ -30,10 +31,11 @@ while [ $# -gt 0 ]; do
     --no-simd-light) simd=0; shift ;;
     --gpu-light) gpu_light=1; shift ;;
     --gpu-xform) gpu_xform=1; gpu_light=1; shift ;;
+    --screenshots) shots=300; shift; case "${1:-}" in ''|-*) ;; *) shots=$(( $1 * 60 )); shift ;; esac ;;
     --windowed) windowed=1; shift ;;
     --fresh-card) fresh=1; shift ;;
     --label) label="$2"; shift 2 ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -63,6 +65,7 @@ if [ "$windowed" = 1 ]; then printf '[video]\nfullscreen = false\nstats = "fps"\
 } > "$run/system.txt" 2>&1
 
 export GCRECOMP_BENCH=1 GCRECOMP_BENCH_VSYNC=1 GCRECOMP_DIAG_DIR="$PWD/$run/diag" GCRECOMP_CARD_IMAGE="$PWD/work/card-a.raw"
+[ "$shots" -gt 0 ] && { mkdir -p "$run/shots"; export TOS_SCREENSHOT_DIR="$PWD/$run/shots" GP_SHOT_EVERY="$shots"; }
 export GCRECOMP_GP_THREADS="$threads" GCRECOMP_HW_FMA="$hw_fma" GCRECOMP_GL_PERSISTENT="$persistent" GCRECOMP_GL_EAGER_FLUSH="$eager" GCRECOMP_GP_SIMD_LIGHT="$simd" GCRECOMP_GPU_LIGHT="$gpu_light" GCRECOMP_GPU_XFORM="$gpu_xform"
 # The in-game overlay (the fps counter of settings.toml: stats = "fps", and the F1 settings menu) exists only when the game has its
 # manifest, and settings.toml / input.toml are read and saved (by the overlay too) only in the folder RECOMPLAUNCHER_DATA names:
@@ -71,6 +74,7 @@ export TOREC_MANIFEST="$PWD/recomplauncher.json" RECOMPLAUNCHER_DATA="$PWD"
 ulimit -s unlimited 2>/dev/null || true
 
 echo "Starting the game. Play to the scene you were asked to test, then quit the game normally (its menu or Alt+F4)."
+echo "In the scene: F10 saves a diagnostic bundle (picture, EFB copies, counters), F9 records the next 30 frames (frames-*.gprec) so they can be replayed elsewhere. Both go to $run/diag."
 echo "Logs: $run"
 game_pid=
 trap '[ -n "$game_pid" ] && kill -TERM "$game_pid" 2>/dev/null' INT TERM
@@ -87,7 +91,7 @@ trap - INT TERM
 [ -n "$watch_pid" ] && { kill -INT "$watch_pid" 2>/dev/null; wait "$watch_pid" 2>/dev/null; }
 echo "== game exited with status $status" >> "$run/system.txt"
 
-python3 summarize.py "$run/game.log" > "$run/summary.txt" 2>&1 || true
+python3 summarize.py "$run/game.log" "$run" > "$run/summary.txt" 2>&1 || true
 cat "$run/summary.txt" 2>/dev/null
 
 out="result-$stamp-$label"
