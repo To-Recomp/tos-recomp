@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarise the [bench] lines of a game log: how many seconds ran at 60 fps, where it dropped, how heavy the frames were.
 
-    summarize.py game.log
+    summarize.py game.log [RUN_DIR]
 """
 import re
 import statistics as st
@@ -14,11 +14,30 @@ def num(x):
     return float(x[:-1]) * scale[x[-1]] if x and x[-1] in scale else float(x)
 
 
+def list_captures(run):
+    """The F10 bundles, the F9 recordings and the periodic pictures of a run."""
+    import os
+    diag = os.path.join(run, "diag")
+    items = sorted(os.listdir(diag)) if os.path.isdir(diag) else []
+    bundles = [i for i in items if os.path.isdir(os.path.join(diag, i))]
+    recs = [i for i in items if i.endswith(".gprec")]
+    shots = os.listdir(os.path.join(run, "shots")) if os.path.isdir(os.path.join(run, "shots")) else []
+    if not (bundles or recs or shots):
+        return
+    print("captures: " + f"{len(bundles)} F10 bundle(s), {len(recs)} F9 recording(s), {len(shots)} picture(s)")
+    for b in bundles:
+        print("  bundle " + b)
+    for r in recs:
+        print(f"  recording {r} ({os.path.getsize(os.path.join(diag, r)) / 1e6:.0f} MB)")
+
+
 def main():
     rows = []
     for line in open(sys.argv[1], errors="replace"):
         if line.startswith("[bench]"):
             rows.append(dict(re.findall(r"(\w+)=([\d.]+[KM]?%?)", line)))
+    if len(sys.argv) > 2:
+        list_captures(sys.argv[2])
     if not rows:
         print("no [bench] line in the log (did the game start?)")
         return

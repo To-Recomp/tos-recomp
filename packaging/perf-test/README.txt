@@ -34,4 +34,10 @@ Options (all optional):
   --windowed        starts in a window (the default here); edit settings.toml to change it for good
   --fresh-card      starts again from the original card (the working card in work/ keeps your progress between runs)
 
+  --screenshots [S] also saves a picture of the window every S seconds (default 5) into logs/<run>/shots (4-6 MB each: use it for a short run)
+
+If a picture looks wrong: press F9 in the scene (once, while it is wrong): the next 30 frames are recorded as logs/<run>/diag/frames-*.gprec (30-50 MB),
+which can be replayed here with any flags, so the wrong picture can be rendered and compared on another machine. F10 saves a diagnostic bundle (the
+window and the EFB pictures, counters). The summary lists both. Do not press them more than a few times: the result zip holds them.
+
 During the scene you can press F10 once in a slow moment and once in a fast one: it saves a diagnostic bundle into the result.
