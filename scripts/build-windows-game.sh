@@ -16,8 +16,6 @@
 #   --out DIR           the folder to write: bin/tos_game.exe and recomplauncher.json (default DIR/pack in --work)
 #   --rebuild-toolkit   build the Windows toolkit again (it is reused when it exists)
 #
-# TOS_GAME_CFLAGS='-O2 -DGCRECOMP_FORCE_INLINE_MEMORY' (environment): extra compile flags for the generated code, after the toolkit's (the last -O wins).
-#
 # Nothing derived from the game is ever committed or shipped: the output folder holds the generated game executable
 # and stays on the machines of the owner of the discs. The disc files are not copied here: send them with rsync.
 set -euo pipefail
@@ -73,24 +71,19 @@ for rel in "${rel_names[@]}"; do
   [ -f "$disc/files/$rel" ] || { echo "$sym_rels names $rel, which is not in $disc/files" >&2; exit 1; }
   rel_args+=(--rel "$disc/files/$rel")
 done
-"$work/host-build/gcrecomp_recompiler" "$dol" --csv "$sym_csv" --extra-funcs "$sym_extra" "${sym_patches_args[@]}" "${rel_args[@]}" \
+"$work/host-build/gcrecomp_recompiler" "$dol" --csv "$sym_csv" --extra-funcs "$sym_extra" "${rel_args[@]}" \
   --output "$gen" --project tos >"$work/recompile.log"
 
 # 3. Compile and link as tos-prepare does (prepare/src/stages.cpp): toolkit.json holds the flags and the link line.
 echo "[win] compiling the generated code for Windows"
 read -r std < <(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["build"]["std"])' "$toolkit/toolkit.json")
 mapfile -t flags < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["build"]["flags"]))' "$toolkit/toolkit.json")
-# TOS_GAME_CFLAGS="-O2 -DGCRECOMP_FORCE_INLINE_MEMORY": extra compile flags for the generated code, after the toolkit's (the last -O wins).
-# shellcheck disable=SC2206
-flags+=(${TOS_GAME_CFLAGS:-})
 mapfile -t libs < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["build"]["libs"]))' "$toolkit/toolkit.json")
 mapfile -t syslibs < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["build"]["system_libs"]))' "$toolkit/toolkit.json")
 cxx=("$zig" c++ -target x86_64-windows-gnu)
 export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-cache"
 obj="$work/obj"; rm -rf "$obj"; mkdir -p "$obj"
-mapfile -t tk_sources < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["build"]["sources"]))' "$toolkit/toolkit.json")
-sources=("$gen"/*.cpp)
-for s in "${tk_sources[@]}"; do sources+=("$toolkit/$s"); done
+sources=("$gen"/*.cpp "$toolkit/src/game_main.cpp")
 printf '%s\n' "${sources[@]}" | xargs -P "$jobs" -I{} bash -c '
   set -e; src="$1"; o="$2/$(basename "$src" .cpp).o"; shift 2
   "$@" -c "$src" -o "$o"' _ {} "$obj" "${cxx[@]}" -std="$std" "${flags[@]}" -I"$toolkit/include" -I"$gen"
