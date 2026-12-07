@@ -25,7 +25,7 @@ probe() {
   ssh -o ConnectTimeout=10 -o BatchMode=yes "$host" "\$p = Get-Process tos_game -ErrorAction SilentlyContinue
 if (-not \$p) { 'EXITED' } else {
   \$l = (Get-ChildItem '$dest/logs' -Directory | Sort-Object Name | Select-Object -Last 1).FullName
-  \$b = Get-Content \"\$l\\game.err.log\" -Tail 12 | Where-Object { \$_ -match '\\[bench\\]' } | Select-Object -Last 1   # [bench] is followed by [wait], [idle], [pace]
+  \$b = Get-Content \"\$l\\game.err.log\" -Tail 3 | Where-Object { \$_ -match '\\[bench\\]' } | Select-Object -Last 1
   \$n = if (\$b -match 'presented=(\\d+)') { \$Matches[1] } else { 'none' }
   'P=' + \$n + ' ' + \$(if (\$p.Responding) { 'ok' } else { 'NOTRESPONDING' }) }" 2>&1 | tr -d '\r' | head -1
 }
