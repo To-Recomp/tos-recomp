@@ -1,0 +1,39 @@
+# Tales of Symphonia (GQSF, French): load the first save of the card (Lloyd in Iselia, by the save point), walk to the village
+# exit, leave it for the world map, walk there, fight a battle. Inputs only, no game data. Needs a card image holding ONE GQSF
+# save at that place (the one `scripts/play.sh` sessions start from); the harness works on a copy (tools/run-scripted.sh --card-in).
+# A fixed scene mix for comparing machines and builds (scripts/compare-pace.py): the village, the world map, a battle.
+# Markers: 'load-confirm' (the load question), 'field-start' (the village), 'village-exit' (the "Sortir" prompt), 'world-map',
+# 'battle-start', 'battle-hud', 'battle-end'. About 200 s of wall time (`seconds`: 300).
+wait-file mov/op.h4m timeout=120
+press S                                           # START skips the opening movie
+wait-file title.tpl timeout=30
+wait 500
+press D; wait 60                                  # New Game / Load Game: the second entry
+press A; wait 250                                 # Load
+press A; wait 200                                 # slot A: the list of saves
+press A; wait 200                                 # load this game data from the memory card?
+wait-still 20
+shot load-confirm
+press A                                           # Oui
+wait-file map/isa timeout=60                      # the village's map
+wait 900
+shot field-start
+stick right hold=200; wait 210                    # to the gate
+stick up hold=150; wait 160
+stick up hold=150; wait 160
+stick up hold=150; wait 160
+stick up+right hold=200; wait 210                 # up the path to the exit
+stick up+right hold=200; wait 210
+stick up+right hold=200; wait 210
+stick up+right hold=200; wait 210
+shot village-exit
+press A                                           # "Sortir"
+wait 900
+shot world-map
+stick-until-file s/bgm_b000 down left down right every=240 timeout=150   # walk in a square until a battle starts
+shot battle-start
+wait 400
+shot battle-hud
+press-until-file s/bgm_b010 A every=15 hold=5 timeout=90                 # attack until the victory music
+shot battle-end
+wait 300
