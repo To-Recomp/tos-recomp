@@ -83,6 +83,11 @@ def pacing(d, t0, t1):
         frames, split(rows), wavg('lag'), rows[0]['period'], 100.0 * over / frames, 100.0 * late / frames, max(x['wmax'] for x in rows))]
     if slow:
         out.append('         seconds where half the frames overran (%d s): work %s ms, interval %.1f ms' % (len(slow), split(slow), wavg_of(slow, 'iv')))
+    dvd = [x for x in rows if x.get('dvd', 0) > 0]
+    if dvd:
+        n = sum(x['dvd'] for x in dvd)
+        out.append('  dvd    %d async-read callbacks (%.2f per frame), mean %.1f ms from the read to its callback; waiting for the next retrace would have been %.1f ms' % (
+            n, n / frames, sum(x['dvd_ms'] * x['dvd'] for x in dvd) / n, sum(x['dvd_old_ms'] * x['dvd'] for x in dvd) / n))
     return out
 
 
