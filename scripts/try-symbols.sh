@@ -47,7 +47,7 @@ cmake -S "$gcrecomp" -B "$rc" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DGCRECOMP_BUILD_RUNTIME=OFF -DGCRECOMP_BUILD_EXAMPLE=OFF >/dev/null
 nice -n 19 cmake --build "$rc" --target gcrecomp_recompiler -j4 >/dev/null
 rm -rf "$work/gen"
-"$rc/gcrecomp_recompiler" "$dol" --csv "$csv" --extra-funcs "$sym_extra" "${rel_args[@]}" \
+"$rc/gcrecomp_recompiler" "$dol" --csv "$csv" --extra-funcs "$sym_extra" "${sym_patches_args[@]}" "${rel_args[@]}" \
   --output "$work/gen" --project tos >"$work/recompiler.log" 2>&1
 if [ -n "$count" ]; then
   python3 "$here/scripts/count-calls.py" instrument "$work/gen" --range "$count" --map "$work/calls.map"

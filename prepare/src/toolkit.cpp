@@ -72,6 +72,7 @@ ReleaseSymbols find_release_symbols(const fs::path& dir, const std::string& game
     if (!fs::exists(*f, ec)) r.missing.push_back(u8(f->filename()));
   }
   if (fs::exists(r.rels_file, ec)) r.rels = parse_rels_list(read_text(r.rels_file), u8(r.rels_file));
+  if (const fs::path p = dir / from_u8(game_id + ".patches.txt"); fs::exists(p, ec)) r.patches_file = p;
   return r;
 }
 

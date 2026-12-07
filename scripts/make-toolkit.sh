@@ -128,9 +128,9 @@ fi
 cp -r "$gcrecomp/include/gcrecomp" "$out/include/"
 cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$out/src/"
 cp "$here/dumps.toml" "$out/dumps.toml"
-# Every release the repository has symbols for: <ID>.csv, <ID>.manual.csv, <ID>.extra_funcs.txt, <ID>.rels.txt (names and
+# Every release the repository has symbols for: <ID>.csv, <ID>.manual.csv, <ID>.extra_funcs.txt, <ID>.rels.txt, <ID>.patches.txt when there is one (names and
 # addresses, no game data). tos-prepare picks the files of the release it identifies from the discs.
-for f in "$here"/symbols/*.csv "$here"/symbols/*.extra_funcs.txt "$here"/symbols/*.rels.txt; do
+for f in "$here"/symbols/*.csv "$here"/symbols/*.extra_funcs.txt "$here"/symbols/*.rels.txt "$here"/symbols/*.patches.txt; do
   [ -f "$f" ] && cp "$f" "$out/symbols/"
 done
 ls "$out"/symbols/*.rels.txt >/dev/null 2>&1 || { echo "no symbols/<ID>.rels.txt in $here/symbols" >&2; exit 1; }

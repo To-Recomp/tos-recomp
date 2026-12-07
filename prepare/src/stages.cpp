@@ -557,6 +557,7 @@ class RecompileStage : public Stage {
     std::string acc = std::string(kRecompileScheme) + "\n" + ex.get("dol_sha1").str() + "\n";
     for (const auto& r : used_rels(ctx, sym)) acc += r.first + " " + r.second + "\n";
     acc += sha1_file(sym.csv) + "\n" + sha1_file(sym.extra_funcs) + "\n";
+    if (!sym.patches_file.empty()) acc += "patches " + sha1_file(sym.patches_file) + "\n";   // only a release that has patches: others keep their cache
     acc += sha1_file(plan_->toolkit.recompiler) + "\n" + plan_->toolkit.project + "\n";
     return sha1_text(acc);
   }
@@ -597,6 +598,7 @@ class RecompileStage : public Stage {
     std::vector<std::string> argv = {u8(plan_->toolkit.recompiler), u8((game / "sys" / "main.dol")),
                                      "--csv", u8(sym.csv),
                                      "--extra-funcs", u8(sym.extra_funcs)};
+    if (!sym.patches_file.empty()) argv.insert(argv.end(), {"--patches", u8(sym.patches_file)});
     for (const auto& r : used_rels(ctx, sym)) {
       argv.push_back("--rel");
       argv.push_back((game / "files" / r.first).string());
@@ -899,7 +901,8 @@ class FinalizeStage : public Stage {
     Json versions = tk.json.get("versions").is_object() ? tk.json.get("versions") : Json::object();
     versions["toolkit_sha1"] = tk.content_hash();
     const ReleaseSymbols sym = tk.symbols_for(ctx.state.at("verify").info.get("game_id").str());
-    versions["symbols_sha1"] = sha1_text(sha1_file(sym.csv) + sha1_file(sym.extra_funcs) + sha1_file(sym.rels_file));
+    versions["symbols_sha1"] = sha1_text(sha1_file(sym.csv) + sha1_file(sym.extra_funcs) + sha1_file(sym.rels_file) +
+                                         (sym.patches_file.empty() ? std::string() : sha1_file(sym.patches_file)));
     versions["recompiler_sha1"] = sha1_file(tk.recompiler);
     versions["compiler"] = ctx.state.at("compile").info.get("compiler");
     versions["tos_prepare"] = ctx.state.tool_version;
