@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Who the game waits for, in the slow seconds and in the fluid ones: the `[wait]` lines of a run (gcrecomp GCRECOMP_BENCH, docs/BENCHMARK.md).
+
+    scripts/pace-waits.py LOG [--from S] [--names symbols/GQSF.csv]
+
+Each `[wait]` line lists, for one second, the places where a guest thread slept (OSSleepThread): `queue<caller:sleeps x ms`. For the VI retrace queue
+(the one slept on about 50 times a second) the caller is the address after a game's call to VIWaitForRetrace. A second is slow when half its frames
+overran a retrace period (`[pace]`). The table gives, per place, the sleeps and the sleeping milliseconds per frame in the slow seconds and in the
+fluid ones. A place that sleeps twice per frame only in the slow seconds is a wait the game adds there.
+LOG is a game's stderr log (a Windows run's game.err.log, or the run.log of scripts/play.sh). --names resolves the caller to its function."""
+import argparse
+import bisect
+import re
+from collections import defaultdict
+
+
+def functions(path):
+    """(sorted start addresses, names) from a symbols CSV whose rows carry an address and a name; empty without it."""
+    starts, names = [], {}
+    if not path:
+        return starts, names
+    for row in open(path, errors='replace'):
+        m = re.match(r'\s*(?:0x)?([0-9A-Fa-f]{8})\s*[,;\s]\s*([^,;\s]+)', row)
+        if m:
+            starts.append(int(m.group(1), 16))
+            names[int(m.group(1), 16)] = m.group(2)
+    starts.sort()
+    return starts, names
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('log')
+    ap.add_argument('--from', dest='t0', type=float, default=30)
+    ap.add_argument('--names')
+    a = ap.parse_args()
+    starts, names = functions(a.names)
+
+    pace, waits = {}, {}
+    for line in open(a.log, errors='replace'):
+        if line.startswith('[pace]'):
+            kv = {k: float(v) for k, v in re.findall(r'(\w+)=(-?[\d.]+)', line)}
+            pace[round(kv['t'])] = kv
+        elif line.startswith('[wait]'):
+            t = round(float(re.search(r't=([\d.]+)', line).group(1)))
+            waits[t] = [(int(q, 16), int(c, 16), int(n), float(ms)) for q, c, n, ms in re.findall(r'([0-9A-F]{8})<([0-9A-F]{8}):(\d+)x([\d.]+)', line)]
+
+    groups = {'slow': [], 'fluid': []}
+    for t, p in pace.items():
+        if t >= a.t0 and t in waits:
+            groups['slow' if p['over'] / p['frames'] >= 0.5 else 'fluid'].append(t)
+    if not groups['slow']:
+        print('no slow second in this run (after %.0f s)' % a.t0)
+        return
+    frames = {g: sum(pace[t]['frames'] for t in ts) for g, ts in groups.items()}
+    total = {g: defaultdict(lambda: [0, 0.0]) for g in groups}
+    for g, ts in groups.items():
+        for t in ts:
+            for q, c, n, ms in waits[t]:
+                total[g][(q, c)][0] += n
+                total[g][(q, c)][1] += ms
+
+    def where(c):
+        if not starts:
+            return ''
+        i = bisect.bisect_right(starts, c) - 1
+        return ' in %s+0x%X' % (names[starts[i]], c - starts[i]) if i >= 0 else ''
+
+    print('%d slow seconds (%d frames), %d fluid seconds (%d frames); per frame: sleeps / ms asleep (all threads)\n' % (
+        len(groups['slow']), frames['slow'], len(groups['fluid']), frames['fluid']))
+    print('%-8s %-8s %17s %17s' % ('queue', 'caller', 'slow', 'fluid'))
+    keys = sorted(set(total['slow']) | set(total['fluid']), key=lambda k: -total['slow'].get(k, [0, 0.0])[1])
+    for k in keys[:12]:
+        cells = []
+        for g in ('slow', 'fluid'):
+            n, ms = total[g].get(k, [0, 0.0])
+            cells.append('%5.2f / %6.2f ms' % (n / frames[g], ms / frames[g]) if frames[g] else '-')
+        print('%08X %08X %17s %17s%s' % (k[0], k[1], cells[0], cells[1], where(k[1])))
+
+
+if __name__ == '__main__':
+    main()
