@@ -10,8 +10,10 @@
 #   --dest D      folder on the Windows machine, relative to the user's home (default tos-win). Not C:\...: rsync would
 #                 read that as a host name.
 #   --label NAME  a word in the log folder's name (default windows)
+#   --minutes N   the game closes itself after N minutes and the logs of the run say how it went (default 5; 0: no limit)
 #   --options S   'NAME=VALUE;NAME=VALUE': environment variables for the game (see packaging/windows/run-test.ps1)
 #   --vsync V     on, off or keep (default): v-sync in settings.toml
+#   --no-send     only start the game: what is on the Windows machine is already the build to run (--pack is then not needed)
 #   --no-start    only send; do not start the game
 #
 # The game starts through a one-shot scheduled task (packaging/windows/start-in-session.ps1) that runs in the logged-in user's session (an SSH session has no desktop,
@@ -21,7 +23,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-pack=; disc="$here/extracted/disc1"; host=win; dest=tos-win; label=windows; start=1; options=; vsync=keep
+pack=; disc="$here/extracted/disc1"; host=win; dest=tos-win; label=windows; start=1; options=; vsync=keep; minutes=5; send=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --pack) pack="$2"; shift 2 ;;
@@ -29,24 +31,31 @@ while [ $# -gt 0 ]; do
     --host) host="$2"; shift 2 ;;
     --dest) dest="$2"; shift 2 ;;
     --label) label="$2"; shift 2 ;;
+    --minutes) minutes="$2"; shift 2 ;;
     --options) options="$2"; shift 2 ;;
     --vsync) vsync="$2"; shift 2 ;;
+    --no-send) send=0; shift ;;
     --no-start) start=0; shift ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$pack" ] && [ -f "$pack/bin/tos_game.exe" ] || { echo "--pack must hold bin/tos_game.exe" >&2; exit 2; }
-[ -d "$disc/sys" ] && [ -d "$disc/files" ] || { echo "$disc has no sys/ and files/" >&2; exit 2; }
+if [ "$send" = 1 ]; then
+  [ -n "$pack" ] && [ -f "$pack/bin/tos_game.exe" ] || { echo "--pack must hold bin/tos_game.exe" >&2; exit 2; }
+  [ -d "$disc/sys" ] && [ -d "$disc/files" ] || { echo "$disc has no sys/ and files/" >&2; exit 2; }
+fi
 case "$dest" in [A-Za-z]:*|/*) echo "--dest is relative to the Windows home, not '$dest'" >&2; exit 2 ;; esac
 
-nice -n 19 ssh "$host" "New-Item -ItemType Directory -Force '$dest/bin','$dest/game' | Out-Null"
-nice -n 19 rsync -az --partial "$pack/bin/tos_game.exe" "$host:$dest/bin/"
-nice -n 19 rsync -az "$pack/recomplauncher.json" "$here/packaging/windows/run-test.ps1" "$here/packaging/windows/start-in-session.ps1" "$host:$dest/"
-nice -n 19 rsync -a --partial --info=stats1 "$disc/sys" "$disc/files" "$disc/manifest.tsv" "$disc/paths.tsv" "$host:$dest/game/"
-echo "[deploy] sent to $host:$dest"
+if [ "$send" = 1 ]; then
+  nice -n 19 ssh "$host" "New-Item -ItemType Directory -Force '$dest/bin','$dest/game' | Out-Null"
+  nice -n 19 rsync -az --partial "$pack/bin/tos_game.exe" "$host:$dest/bin/"
+  nice -n 19 rsync -az "$pack/recomplauncher.json" "$here"/packaging/windows/*.ps1 "$host:$dest/"
+  nice -n 19 rsync -a --partial --info=stats1 "$disc/sys" "$disc/files" "$disc/manifest.tsv" "$disc/paths.tsv" "$host:$dest/game/"
+  echo "[deploy] sent to $host:$dest"
+fi
 [ "$start" = 1 ] || exit 0
 
 # start-in-session.ps1 registers a one-shot task that runs run-test.ps1 as the logged-in user, in that user's session.
-ssh "$host" "powershell -NoProfile -ExecutionPolicy Bypass -File '$dest/start-in-session.ps1' -Label $label -Options '$options' -Vsync $vsync"
+extra=""; [ -z "$options" ] || extra=" -Options '$options'"
+ssh "$host" "powershell -NoProfile -ExecutionPolicy Bypass -File '$dest/start-in-session.ps1' -Label $label$extra -Vsync $vsync -Minutes $minutes"
 echo "[deploy] started on $host; when the session is over: scripts/fetch-windows-logs.sh --host $host --dest $dest"
