@@ -13,8 +13,6 @@ import re
 import sys
 
 SCENES = [('village', 'field-start', 'village-exit'), ('world map', 'world-map', 'battle-start'), ('battle', 'battle-hud', 'battle-end')]
-# tests/input-scripts/gqsf-battles.txt: five battles, markers battle-N-start / -hud / -end
-SCENES += [('battle %d' % n, 'battle-%d-hud' % n, 'battle-%d-end' % n) for n in range(1, 6)]
 
 
 def load(path):
@@ -60,8 +58,6 @@ def main():
         marks, bench, pace = load(path)
         at = seconds_of(marks, bench)
         for scene, a, b in SCENES:
-            if a not in at and a.startswith('battle-'):
-                continue   # the run is not the five-battle script
             if a not in at or b not in at:
                 print('%-34s %-10s (marker %s or %s missing)' % (label, scene, a, b))
                 continue
