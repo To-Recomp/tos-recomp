@@ -12,10 +12,12 @@
 #   -Vsync        on or off: rewrites settings.toml with that v-sync value (keep: leave it as it is)
 #   -Minutes N    close the game by itself after N minutes, the way the close button does (0: no limit). close.txt says how it went;
 #                 when the game has not closed 20 s later it is dumped (ProcDump) and ended
+#   -NoSample     do not sample the graphics card (nvidia-smi every second) and the threads (every two seconds): a run without gpu.csv and
+#                 threads.csv, to tell whether the sampling itself disturbs the game
 #
 # The logs go to logs\<time>-<label>\: game.log (everything the game printed, with the per-second [bench] lines),
 # machine.txt (Windows, CPU, memory, GPU and driver), exit-code.txt, and hang.txt + hang-<pid>.dmp when the window stops responding. Nothing is installed and nothing leaves this folder.
-param([string]$Label = 'test', [switch]$FreshCard, [string]$Options = '', [string]$Vsync = 'keep', [double]$Minutes = 0)
+param([string]$Label = 'test', [switch]$FreshCard, [string]$Options = '', [string]$Vsync = 'keep', [double]$Minutes = 0, [switch]$NoSample)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 if (-not (Test-Path bin\tos_game.exe) -or -not (Test-Path game\files)) { throw 'bin\tos_game.exe or game\files is missing' }
@@ -69,17 +71,19 @@ if (-not (Test-Path $procdump)) {
 # What the graphics card does (gpu.csv, one line per second: power state, clocks, use) and the processor (threads.csv): perf-sample.ps1.
 . (Join-Path $PSScriptRoot 'perf-sample.ps1')
 $gpuLog = $null
-try { $gpuLog = Start-GpuLog "$run\gpu.csv" } catch { }
+if (-not $NoSample) { try { $gpuLog = Start-GpuLog "$run\gpu.csv" } catch { } }
 $threadState = New-ThreadState $p
 $stuck = 0; $dumps = 0; $started = Get-Date
 $closing = $false
 while (-not $p.WaitForExit(2000)) {
   $p.Refresh()
   # What the processor does: percent of one core per thread, every two seconds (threads.csv: time;sum;thread:percent,...). A failed sample is skipped.
-  try {
-    $load = Get-ThreadLoad $threadState
-    if ($load) { "$(Get-Date -Format o);$($load.Total);$(($load.Top | ForEach-Object { "$($_.Id):$($_.Pct)" }) -join ',')" | Add-Content -Encoding ascii "$run\threads.csv" }
-  } catch { }
+  if (-not $NoSample) {
+    try {
+      $load = Get-ThreadLoad $threadState
+      if ($load) { "$(Get-Date -Format o);$($load.Total);$(($load.Top | ForEach-Object { "$($_.Id):$($_.Pct)" }) -join ',')" | Add-Content -Encoding ascii "$run\threads.csv" }
+    } catch { }
+  }
   if ($Minutes -gt 0 -and -not $closing -and ((Get-Date) - $started).TotalMinutes -ge $Minutes) {
     $closing = $true
     $t0 = Get-Date
