@@ -4,7 +4,7 @@
     scripts/rip-symbols.py game.err.log --exe bin/tos_game.exe [--from S] [--top 15]
 
 The sampler (gcrecomp src/gp/bench_rip.cpp) reads the instruction pointer, the call chain (`fr=`, from the x64 unwind data: the executable's frames innermost
-first, module+offset for a frame in another module) and a scan of the stack (`st=`, the fallback of older logs) of the guest's main thread every millisecond while a frame
+first, `-` for a frame in another module) and a scan of the stack (`st=`, the fallback of older logs) of the guest's main thread every millisecond while a frame
 has run longer than `ms` since the retrace that released it. Each `[rip]` line holds offsets from the executable's base (the RVA, whatever the ASLR base was).
 This resolves them with the PDB (public symbols; llvm-pdbutil on PATH, see scripts/minidump-threads.py): which function the thread was in, and the
 recompiled game functions (func_<guest address>) on the chain, the nearest one first. A function that shows in a large share of the samples is where
@@ -44,10 +44,10 @@ def main():
 
     samples = []
     for line in open(a.log, errors='replace'):
-        m = re.match(r'\[rip\] t=([\d.]+) since=([\d.]+)(?: gt=[0-9a-f]+)? rip=([0-9a-f]+)(?: mod=(\S+))? st=([0-9a-f,]*)(?: fr=(\S*))?', line)
+        m = re.match(r'\[rip\] t=([\d.]+) since=([\d.]+) rip=([0-9a-f]+)(?: mod=(\S+))? st=([0-9a-f,]*)(?: fr=([0-9a-f,-]*))?', line)
         if m and float(m.group(1)) >= a.t0:
             scan = [int(x, 16) for x in m.group(5).split(',') if x]
-            chain = [int(x, 16) for x in (m.group(6) or '').split(',') if x and re.fullmatch('[0-9a-f]+', x)]   # the unwound chain when the log has it
+            chain = [int(x, 16) for x in (m.group(6) or '').split(',') if x and x != '-']   # the unwound chain when the log has it
             samples.append((float(m.group(1)), float(m.group(2)), int(m.group(3), 16), m.group(4), chain or scan))
     if not samples:
         print('no [rip] sample after %.0f s (was the run made with GCRECOMP_BENCH_RIP=ms, on Windows?)' % a.t0)
