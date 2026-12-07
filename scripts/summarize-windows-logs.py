@@ -36,6 +36,58 @@ def samples(d):
     return rows
 
 
+def stamp(text):
+    """Seconds since midnight-less epoch of 'YYYY-MM-DD[T ]HH:MM:SS.fff' (the local wall clock of the Windows machine; only differences are used)."""
+    from datetime import datetime
+    t = text.strip().replace('/', '-').replace('T', ' ')[:23]
+    for fmt in ('%Y-%m-%d %H:%M:%S.%f', '%Y-%m-%d %H:%M:%S'):
+        try:
+            return datetime.strptime(t, fmt).timestamp()
+        except ValueError:
+            pass
+    return None
+
+
+def hardware(d, t0, t1):
+    """What the graphics card and the processor did (gpu.csv, threads.csv of run-test.ps1) between game seconds t0 and t1, or []."""
+    started = stamp(run_info(d).get('date', ''))
+    if started is None:
+        return []
+    out = []
+    try:
+        gpu = []
+        for line in open(os.path.join(d, 'gpu.csv'), errors='replace').read().splitlines()[1:]:
+            c = [x.strip() for x in line.split(',')]
+            if len(c) >= 8 and stamp(c[0]) is not None and t0 <= stamp(c[0]) - started - 1 <= t1:
+                gpu.append((c[1], float(c[2].split()[0]), float(c[4].split()[0]), float(c[6].split()[0])))
+        if gpu:
+            states = {}
+            for g in gpu:
+                states[g[0]] = states.get(g[0], 0) + 1
+            out.append('  gpu    n=%d  use med %.0f%% p90 %.0f%%  clock med %.0f MHz (min %.0f max %.0f)  power med %.0f W  states %s' % (
+                len(gpu), statistics.median(g[2] for g in gpu), pct([g[2] for g in gpu], .9), statistics.median(g[1] for g in gpu),
+                min(g[1] for g in gpu), max(g[1] for g in gpu), statistics.median(g[3] for g in gpu), states))
+    except OSError:
+        pass
+    try:
+        busiest, total = [], []
+        for line in open(os.path.join(d, 'threads.csv'), errors='replace').read().splitlines():
+            c = line.split(';')
+            when = stamp(c[0]) if c else None
+            if when is None or not (t0 <= when - started - 1 <= t1):
+                continue
+            top = [int(x.split(':')[1]) for x in c[2].split(',') if ':' in x]
+            if top:
+                busiest.append(top[0])
+                total.append(float(c[1]))
+        if busiest:
+            out.append('  cpu    n=%d  busiest thread med %.0f%% p90 %.0f%% (a core is %d%%) at/over 90%% in %.0f%% of the samples  whole process med %.0f%% of a core' % (
+                len(busiest), statistics.median(busiest), pct(busiest, .9), 100, 100.0 * sum(b >= 90 for b in busiest) / len(busiest), statistics.median(total)))
+    except OSError:
+        pass
+    return out
+
+
 def pct(xs, q):
     xs = sorted(xs)
     return xs[min(len(xs) - 1, int(q * len(xs)))]
@@ -67,6 +119,8 @@ def main():
         fps = [x['fps'] for x in sel]
         print(f"{r:<28} {opt[:34]:<34} {vs:<5} {ran:>6.0f} {len(sel):>5} {statistics.median(fps):>7.1f} {pct(fps, .1):>5.1f} {min(fps):>5.1f} "
               f"{statistics.median(x.get('retrace', 0) for x in sel):>7.1f} {statistics.median(x.get('draws', 0) for x in sel):>9.0f}")
+        for line in hardware(d, a.t0, a.t1):
+            print(line)
 
 
 if __name__ == '__main__':
