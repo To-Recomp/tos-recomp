@@ -5,6 +5,7 @@ the direct callers of an address with the instructions that set up r3-r5 before 
   dol-disasm.py MAIN.DOL --range 0x800F94A8:0x800F9528      # disassemble
   dol-disasm.py MAIN.DOL --callers 0x800F94A8 [--context 8] [--limit 10]
   dol-disasm.py MAIN.DOL --range A:B --names symbols/GQSF.csv     # name the branch targets
+  dol-disasm.py files/FR_m_Top2field.rel --rel-section 2 --range 0x9000D1A0:0x9000D2A0   # a .rel's code section, at 0x90000000
 With --names (repeatable) every bl/b target that has a name in the CSV is annotated, and each caller shown by
 --callers is headed with the named function it lies in.
 Needs the capstone Python package.
