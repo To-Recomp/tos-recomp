@@ -50,6 +50,7 @@ done
 "$gcrecomp/build/gcrecomp_recompiler" "$dol" \
   --csv "$sym_csv" \
   --extra-funcs "$sym_extra" \
+  "${sym_patches_args[@]}" \
   "${rel_args[@]}" \
   --output "$out" --project tos
 

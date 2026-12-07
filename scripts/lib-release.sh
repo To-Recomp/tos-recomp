@@ -13,14 +13,16 @@ release_id_of() {
   esac
 }
 
-# release_symbols SYMBOLS_DIR ID: sets sym_csv, sym_extra, sym_rels (the files) and rel_names (the .rel files the game loads,
-# one array element each). Fails, saying what is missing, for a release the repository has no symbols for.
+# release_symbols SYMBOLS_DIR ID: sets sym_csv, sym_extra, sym_rels (the files), sym_patches_args (`--patches FILE` when the
+# release has an <ID>.patches.txt, else empty) and rel_names (the .rel files the game loads, one array element each). Fails, saying what is missing, for a release the repository has no symbols for.
 release_symbols() {
   local dir="$1" id="$2" f line
   sym_csv="$dir/$id.csv"; sym_extra="$dir/$id.extra_funcs.txt"; sym_rels="$dir/$id.rels.txt"
   for f in "$sym_csv" "$sym_extra" "$sym_rels"; do
     [ -f "$f" ] || { echo "release $id has no $(basename "$f") in $dir: no symbols for it yet" >&2; return 1; }
   done
+  sym_patches_args=()
+  [ -f "$dir/$id.patches.txt" ] && sym_patches_args=(--patches "$dir/$id.patches.txt")
   rel_names=()
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%%#*}"; line="${line%$'\r'}"
