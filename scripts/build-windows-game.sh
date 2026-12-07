@@ -71,7 +71,7 @@ for rel in "${rel_names[@]}"; do
   [ -f "$disc/files/$rel" ] || { echo "$sym_rels names $rel, which is not in $disc/files" >&2; exit 1; }
   rel_args+=(--rel "$disc/files/$rel")
 done
-"$work/host-build/gcrecomp_recompiler" "$dol" --csv "$sym_csv" --extra-funcs "$sym_extra" "${rel_args[@]}" \
+"$work/host-build/gcrecomp_recompiler" "$dol" --csv "$sym_csv" --extra-funcs "$sym_extra" "${sym_patches_args[@]}" "${rel_args[@]}" \
   --output "$gen" --project tos >"$work/recompile.log"
 
 # 3. Compile and link as tos-prepare does (prepare/src/stages.cpp): toolkit.json holds the flags and the link line.
