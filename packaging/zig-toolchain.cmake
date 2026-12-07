@@ -79,6 +79,9 @@ set(CMAKE_CXX_FLAGS_INIT "${_tos_flags}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-target ${TOS_ZIG_TARGET}")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "-target ${TOS_ZIG_TARGET}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "-target ${TOS_ZIG_TARGET}")
-# Static libraries: `zig ar` (archives go through the same tool on every host).
-set(CMAKE_C_CREATE_STATIC_LIBRARY "\"${TOS_ZIG}\" ar qc <TARGET> <OBJECTS>")
-set(CMAKE_CXX_CREATE_STATIC_LIBRARY "\"${TOS_ZIG}\" ar qc <TARGET> <OBJECTS>")
+# Static libraries: `zig ar` (archives go through the same tool on every host). `ar qc` APPENDS to an archive that exists: CMake's own
+# rule deletes the old file first, and replacing the rule drops that, so a second build into the same folder piled the new objects behind
+# the old ones. The linker takes the first member that defines a symbol, so every rebuild of a library kept linking the objects of the
+# first build (a Windows game that went on running code from a day earlier). The old archive is removed first.
+set(CMAKE_C_CREATE_STATIC_LIBRARY "\"${CMAKE_COMMAND}\" -E rm -f <TARGET>" "\"${TOS_ZIG}\" ar qc <TARGET> <OBJECTS>")
+set(CMAKE_CXX_CREATE_STATIC_LIBRARY "\"${CMAKE_COMMAND}\" -E rm -f <TARGET>" "\"${TOS_ZIG}\" ar qc <TARGET> <OBJECTS>")

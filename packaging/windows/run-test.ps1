@@ -10,10 +10,12 @@
 #                 GCRECOMP_GP_THREADS=0|1|2, GCRECOMP_GL_PERSISTENT=0, GCRECOMP_GPU_XFORM=0 GCRECOMP_GPU_LIGHT=0 (the processor lights and
 #                 transforms), GCRECOMP_GL_EAGER_FLUSH=1, GCRECOMP_HW_FMA=0, GCRECOMP_GP_SIMD_LIGHT=0
 #   -Vsync        on or off: rewrites settings.toml with that v-sync value (keep: leave it as it is)
+#   -Minutes N    close the game by itself after N minutes, the way the close button does (0: no limit). close.txt says how it went;
+#                 when the game has not closed 20 s later it is dumped (ProcDump) and ended
 #
 # The logs go to logs\<time>-<label>\: game.log (everything the game printed, with the per-second [bench] lines),
 # machine.txt (Windows, CPU, memory, GPU and driver), exit-code.txt, and hang.txt + hang-<pid>.dmp when the window stops responding. Nothing is installed and nothing leaves this folder.
-param([string]$Label = 'test', [switch]$FreshCard, [string]$Options = '', [string]$Vsync = 'keep')
+param([string]$Label = 'test', [switch]$FreshCard, [string]$Options = '', [string]$Vsync = 'keep', [double]$Minutes = 0)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 if (-not (Test-Path bin\tos_game.exe) -or -not (Test-Path game\files)) { throw 'bin\tos_game.exe or game\files is missing' }
@@ -63,8 +65,26 @@ if (-not (Test-Path $procdump)) {
   } catch { $procdump = $null; "no ProcDump, no hang dump: $_" | Add-Content -Encoding ascii "$run\hang.txt" }
 }
 $stuck = 0; $dumps = 0; $started = Get-Date
+$closing = $false
 while (-not $p.WaitForExit(2000)) {
   $p.Refresh()
+  if ($Minutes -gt 0 -and -not $closing -and ((Get-Date) - $started).TotalMinutes -ge $Minutes) {
+    $closing = $true
+    $t0 = Get-Date
+    $sent = $p.CloseMainWindow()
+    if ($p.WaitForExit(20000)) {
+      "$(Get-Date -Format o) graceful: closed $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s after the close request at $Minutes min" | Add-Content -Encoding ascii "$run\close.txt"
+    } else {
+      $p.Refresh(); $h = $p.MainWindowHandle; $wpid = [uint32]0
+      $wtid = if ($h -ne [IntPtr]::Zero) { [W.U]::GetWindowThreadProcessId($h, [ref]$wpid) } else { 0 }
+      $hung = if ($h -ne [IntPtr]::Zero) { [W.U]::IsHungAppWindow($h) } else { 'no window' }
+      "$(Get-Date -Format o) NOT closed 20 s after the close request at $Minutes min (CloseMainWindow=$sent; window $h owned by thread $wtid, IsHungAppWindow=$hung): dump, then ended" | Add-Content -Encoding ascii "$run\close.txt"
+      if ($procdump) { & $procdump -accepteula -ma $p.Id "$PSScriptRoot\$run\close-$($p.Id).dmp" *> "$run\procdump-close.log" }
+      Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      $p.WaitForExit(5000) | Out-Null
+    }
+    break
+  }
   if ($p.Responding) { $stuck = 0; continue }
   $stuck += 2
   # the first minute is the game loading (Windows may flag the window for a few seconds then): no dump; at most 3 dumps per run

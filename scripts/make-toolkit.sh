@@ -118,6 +118,13 @@ if [ "$with_zig" = 1 ]; then
   cp "$build/_deps/sdl3-build/libSDL3.a" "$out/lib/"
   cp "$build/_deps/sdl3-src/LICENSE.txt" "$out/licenses/SDL3-LICENSE.txt"
 fi
+# A library with two members of one name links the first (oldest) one: refuse such an archive (packaging/zig-toolchain.cmake says how it happens).
+if [ "$with_zig" = 1 ]; then
+  for lib in "$out"/lib/*.a; do
+    dup="$("$zig" ar t "$lib" | sort | uniq -d | head -n 3 | tr '\n' ' ')"
+    [ -z "$dup" ] || { echo "$lib has members that appear twice ($dup): delete the build folder $build and build again" >&2; exit 1; }
+  done
+fi
 cp -r "$gcrecomp/include/gcrecomp" "$out/include/"
 cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$out/src/"
 cp "$here/dumps.toml" "$out/dumps.toml"
