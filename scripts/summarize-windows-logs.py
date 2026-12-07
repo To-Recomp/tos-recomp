@@ -36,6 +36,18 @@ def samples(d):
     return rows
 
 
+def pace_lines(d):
+    """The `[pace]` lines of game.err.log (where the time of a frame goes, gcrecomp src/gp/frame_pacing.h), as dicts."""
+    out = []
+    try:
+        for line in open(os.path.join(d, 'game.err.log'), errors='replace'):
+            if line.startswith('[pace]'):
+                out.append({k: float(v) for k, v in re.findall(r'(\w+)=(-?[\d.]+)', line)})
+    except OSError:
+        pass
+    return out
+
+
 def stamp(text):
     """Seconds since midnight-less epoch of 'YYYY-MM-DD[T ]HH:MM:SS.fff' (the local wall clock of the Windows machine; only differences are used)."""
     from datetime import datetime
@@ -46,6 +58,32 @@ def stamp(text):
         except ValueError:
             pass
     return None
+
+
+def pacing(d, t0, t1):
+    """Per-frame time budget over the same window: how the frames split between 'fits in a period' and 'overran', and where the time went."""
+    rows = [x for x in pace_lines(d) if t0 <= x['t'] <= t1]
+    if not rows:
+        return []
+    frames = sum(x['frames'] for x in rows)
+    part = lambda x, k: x[k] if k in x else x['work'] - x['wait']
+    wavg = lambda k: sum(part(x, k) * x['frames'] for x in rows) / frames   # mean per frame, weighted by the frames of each second
+    def wavg_of(src, k):
+        n = sum(x['frames'] for x in src)
+        return sum(part(x, k) * x['frames'] for x in src) / n
+
+    over = sum(x['over'] for x in rows)
+    late = sum(x['late'] for x in rows)
+    slow = [x for x in rows if x['over'] / x['frames'] >= 0.5]
+    # newer logs split the work into idle (every guest thread blocked) and busy (the rest); older ones only have cpu (= work - wait)
+    has_idle = 'idle' in rows[0]
+    split = (lambda src: '%.1f = busy %.1f + GXDrawDone wait %.1f + idle %.1f' % (wavg_of(src, 'work'), wavg_of(src, 'busy'), wavg_of(src, 'wait'), wavg_of(src, 'idle'))) if has_idle else (
+        lambda src: '%.1f = cpu %.1f + GXDrawDone wait %.1f' % (wavg_of(src, 'work'), wavg_of(src, 'cpu'), wavg_of(src, 'wait')))
+    out = ['  pace   frames=%d  work/frame %s ms, lag to display %.1f ms, period %.1f ms; work over a period in %.0f%% of the frames, frames shown a retrace late %.0f%%; worst work %.1f ms' % (
+        frames, split(rows), wavg('lag'), rows[0]['period'], 100.0 * over / frames, 100.0 * late / frames, max(x['wmax'] for x in rows))]
+    if slow:
+        out.append('         seconds where half the frames overran (%d s): work %s ms, interval %.1f ms' % (len(slow), split(slow), wavg_of(slow, 'iv')))
+    return out
 
 
 def hardware(d, t0, t1):
@@ -119,7 +157,7 @@ def main():
         fps = [x['fps'] for x in sel]
         print(f"{r:<28} {opt[:34]:<34} {vs:<5} {ran:>6.0f} {len(sel):>5} {statistics.median(fps):>7.1f} {pct(fps, .1):>5.1f} {min(fps):>5.1f} "
               f"{statistics.median(x.get('retrace', 0) for x in sel):>7.1f} {statistics.median(x.get('draws', 0) for x in sel):>9.0f}")
-        for line in hardware(d, a.t0, a.t1):
+        for line in pacing(d, a.t0, a.t1) + hardware(d, a.t0, a.t1):
             print(line)
 
 
