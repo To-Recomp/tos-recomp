@@ -2,7 +2,7 @@
 # packaging/perf-test/run-test.sh). Folder layout (made by scripts/deploy-windows-game.sh):
 #   bin\tos_game.exe  game\ (the disc files)  recomplauncher.json  settings.toml  work\card-a.raw (made by the game)
 #
-#   powershell -ExecutionPolicy Bypass -File run-test.ps1 [-Label NAME] [-FreshCard] [-Options 'NAME=VALUE;NAME=VALUE'] [-Vsync on|off|keep]
+#   powershell -ExecutionPolicy Bypass -File run-test.ps1 [-Label NAME] [-FreshCard] [-Options 'NAME=VALUE;NAME=VALUE'] [-Vsync on|off|keep] [-InputScript FILE]
 #
 #   -Label NAME   a word in the log folder's name (the machine, the mode)
 #   -FreshCard    start again from a blank memory card (the working card in work\ keeps your progress otherwise)
@@ -14,10 +14,11 @@
 #                 when the game has not closed 20 s later it is dumped (ProcDump) and ended
 #   -NoSample     do not sample the graphics card (nvidia-smi every second) and the threads (every two seconds): a run without gpu.csv and
 #                 threads.csv, to tell whether the sampling itself disturbs the game
+#   -InputScript FILE  a scripted-input file in this folder (docs/INPUT_SCRIPT.md of gcrecomp): the game plays it (TOS_SCRIPT=@FILE) and nobody has to touch the keyboard
 #
 # The logs go to logs\<time>-<label>\: game.log (everything the game printed, with the per-second [bench] lines),
 # machine.txt (Windows, CPU, memory, GPU and driver), exit-code.txt, and hang.txt + hang-<pid>.dmp when the window stops responding. Nothing is installed and nothing leaves this folder.
-param([string]$Label = 'test', [switch]$FreshCard, [string]$Options = '', [string]$Vsync = 'keep', [double]$Minutes = 0, [switch]$NoSample)
+param([string]$Label = 'test', [switch]$FreshCard, [string]$Options = '', [string]$Vsync = 'keep', [double]$Minutes = 0, [switch]$NoSample, [string]$InputScript = '')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 if (-not (Test-Path bin\tos_game.exe) -or -not (Test-Path game\files)) { throw 'bin\tos_game.exe or game\files is missing' }
@@ -47,6 +48,7 @@ $env:GCRECOMP_BENCH = '1'
 $env:TOREC_MANIFEST = Join-Path $PSScriptRoot 'recomplauncher.json'
 $env:RECOMPLAUNCHER_DATA = $PSScriptRoot
 foreach ($o in ($Options -split ';' | Where-Object { $_ -match '^\s*\w+=' })) { $k, $v = $o.Split('=', 2); [Environment]::SetEnvironmentVariable($k.Trim(), $v.Trim(), 'Process') }
+if ($InputScript -ne '') { $env:TOS_SCRIPT = '@' + (Join-Path $PSScriptRoot $InputScript) }
 
 $p = Start-Process -FilePath (Join-Path $PSScriptRoot 'bin\tos_game.exe') -ArgumentList 'game/sys/main.dol', 'game/files' `
   -WorkingDirectory $PSScriptRoot -RedirectStandardOutput "$run\game.log" -RedirectStandardError "$run\game.err.log" -PassThru
