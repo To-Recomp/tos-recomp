@@ -34,6 +34,8 @@ $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
   "cpu: $($cpu.Name) ($($cpu.NumberOfLogicalProcessors) threads)",
   "memory_gb: $([math]::Round($os.TotalVisibleMemorySize / 1MB, 1))",
   (Get-CimInstance Win32_VideoController | ForEach-Object { "gpu: $($_.Name) driver $($_.DriverVersion)" }),
+  "power_scheme: $(((powercfg /getactivescheme) -join ' ').Trim())",
+  "gpu_limits: $(if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { (nvidia-smi --query-gpu=clocks.max.gr,clocks.max.mem,power.limit,pcie.link.gen.current,pcie.link.width.current --format=csv,noheader) } else { 'no nvidia-smi' })",
   "sha256 tos_game.exe: $((Get-FileHash bin\tos_game.exe -Algorithm SHA256).Hash.ToLower())"
 ) | Set-Content -Encoding utf8 "$run\machine.txt"
 
@@ -64,10 +66,20 @@ if (-not (Test-Path $procdump)) {
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { Remove-Item $procdump; throw 'bad signature' }
   } catch { $procdump = $null; "no ProcDump, no hang dump: $_" | Add-Content -Encoding ascii "$run\hang.txt" }
 }
+# What the graphics card does (gpu.csv, one line per second: power state, clocks, use) and the processor (threads.csv): perf-sample.ps1.
+. (Join-Path $PSScriptRoot 'perf-sample.ps1')
+$gpuLog = $null
+try { $gpuLog = Start-GpuLog "$run\gpu.csv" } catch { }
+$threadState = New-ThreadState $p
 $stuck = 0; $dumps = 0; $started = Get-Date
 $closing = $false
 while (-not $p.WaitForExit(2000)) {
   $p.Refresh()
+  # What the processor does: percent of one core per thread, every two seconds (threads.csv: time;sum;thread:percent,...). A failed sample is skipped.
+  try {
+    $load = Get-ThreadLoad $threadState
+    if ($load) { "$(Get-Date -Format o);$($load.Total);$(($load.Top | ForEach-Object { "$($_.Id):$($_.Pct)" }) -join ',')" | Add-Content -Encoding ascii "$run\threads.csv" }
+  } catch { }
   if ($Minutes -gt 0 -and -not $closing -and ((Get-Date) - $started).TotalMinutes -ge $Minutes) {
     $closing = $true
     $t0 = Get-Date
@@ -96,5 +108,6 @@ while (-not $p.WaitForExit(2000)) {
     if ($procdump) { & $procdump -accepteula -ma $p.Id "$PSScriptRoot\$run\hang-$($p.Id)-$dumps.dmp" *> "$run\procdump-$dumps.log" }
   }
 }
+if ($gpuLog) { Stop-Process -Id $gpuLog.Id -Force -ErrorAction SilentlyContinue }
 "$($p.ExitCode)" | Set-Content -Encoding ascii "$run\exit-code.txt"
 Write-Host "finished, exit code $($p.ExitCode), logs in $run"
