@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "gcrecomp/runtime.h"
+#include "gcrecomp/vi.h"
 #include "recomp_funcs.h"
 
 void register_recompiled_functions(gcrecomp::FuncTable& table);
@@ -105,6 +106,12 @@ inline bool setup(const char* dol, const char* files, uint32_t& entry, bool verb
   // battle heap up to OSGetArenaHi(); the library default left it about 1 MB short and the boss
   // battle ran out of heap.
   config.fst_max_size = gcrecomp::disc_fst_max_size(boot_bin.c_str());
+  // The PAL releases run at 60 Hz, as the NTSC one does (GCRECOMP_VI_HZ=50 keeps the PAL rate): the game counts retraces for its logic, so
+  // it plays at the speed it was made for, and its movies follow the audio (checked: the opening movie lasts 120 s at 50 and at 60 Hz).
+  // An NTSC release is not touched. And the field code's extra retrace wait (symbols/GQSF.patches.txt) is skipped, so the world map
+  // is not held to half the rate (GCRECOMP_PATCHES= turns it off).
+  gcrecomp::vi::set_pal_at_60hz(true);
+  gcrecomp::patches_default("uncap_field_fps");
   init_low_memory(&g_mem, config);
   set_game_root(files);
 
