@@ -5,7 +5,7 @@
 
 Each `[wait]` line lists, for one second, the places where a guest thread slept (OSSleepThread): `queue<caller:sleeps x ms`. For the VI retrace queue
 (the one slept on about 50 times a second) the caller is the address after a game's call to VIWaitForRetrace. A second is slow when half its frames
-overran a retrace period (`[pace]`). The table gives, per place, the sleeps and the sleeping milliseconds per frame in the slow seconds and in the
+overran a retrace period (`[pace]`; --over F changes the share, default 0.5). The table gives, per place, the sleeps and the sleeping milliseconds per frame in the slow seconds and in the
 fluid ones. A place that sleeps twice per frame only in the slow seconds is a wait the game adds there.
 LOG is a game's stderr log (a Windows run's game.err.log, or the run.log of scripts/play.sh). --names resolves the caller to its function."""
 import argparse
@@ -33,6 +33,7 @@ def main():
     ap.add_argument('log')
     ap.add_argument('--from', dest='t0', type=float, default=30)
     ap.add_argument('--names')
+    ap.add_argument('--over', type=float, default=0.5, help='share of overrun frames that makes a second slow (default 0.5; 0.08 finds the seconds with scattered late frames)')
     a = ap.parse_args()
     starts, names = functions(a.names)
 
@@ -48,7 +49,7 @@ def main():
     groups = {'slow': [], 'fluid': []}
     for t, p in pace.items():
         if t >= a.t0 and t in waits:
-            groups['slow' if p['over'] / p['frames'] >= 0.5 else 'fluid'].append(t)
+            groups['slow' if p['over'] / p['frames'] >= a.over else 'fluid'].append(t)
     if not groups['slow']:
         print('no slow second in this run (after %.0f s)' % a.t0)
         return

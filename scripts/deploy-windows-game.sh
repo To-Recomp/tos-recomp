@@ -2,7 +2,7 @@
 # Send a Windows game pack to a Windows machine over SSH and start it in the user's desktop session.
 # Needs the SSH setup of the remote-access repository (an alias such as `win`, rsync from MSYS2 on the Windows side).
 #
-#   scripts/deploy-windows-game.sh --pack DIR [--disc DIR] [--host win] [--dest tos-win] [--label NAME] [--no-start]
+#   scripts/deploy-windows-game.sh --pack DIR [--disc DIR] [--host win] [--dest tos-win] [--label NAME] [--no-start] [--no-sample]
 #
 #   --pack DIR    the folder scripts/build-windows-game.sh wrote (bin/tos_game.exe, recomplauncher.json)
 #   --disc DIR    the extracted disc 1 (sys/, files/, manifest.tsv, paths.tsv): sent to <dest>/game (default extracted/disc1)
@@ -13,6 +13,7 @@
 #   --minutes N   the game closes itself after N minutes and the logs of the run say how it went (default 5; 0: no limit)
 #   --options S   'NAME=VALUE;NAME=VALUE': environment variables for the game (see packaging/windows/run-test.ps1)
 #   --vsync V     on, off or keep (default): v-sync in settings.toml
+#   --no-sample   do not sample the graphics card and the threads during the run (no gpu.csv, threads.csv): tells whether the sampling disturbs the game
 #   --no-send     only start the game: what is on the Windows machine is already the build to run (--pack is then not needed)
 #   --no-start    only send; do not start the game
 #
@@ -23,7 +24,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-pack=; disc="$here/extracted/disc1"; host=win; dest=tos-win; label=windows; start=1; options=; vsync=keep; minutes=5; send=1
+pack=; disc="$here/extracted/disc1"; host=win; dest=tos-win; label=windows; start=1; options=; vsync=keep; minutes=5; send=1; sample=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --pack) pack="$2"; shift 2 ;;
@@ -34,6 +35,7 @@ while [ $# -gt 0 ]; do
     --minutes) minutes="$2"; shift 2 ;;
     --options) options="$2"; shift 2 ;;
     --vsync) vsync="$2"; shift 2 ;;
+    --no-sample) sample=0; shift ;;
     --no-send) send=0; shift ;;
     --no-start) start=0; shift ;;
     -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -57,5 +59,6 @@ fi
 
 # start-in-session.ps1 registers a one-shot task that runs run-test.ps1 as the logged-in user, in that user's session.
 extra=""; [ -z "$options" ] || extra=" -Options '$options'"
+[ "$sample" = 1 ] || extra="$extra -NoSample"
 ssh "$host" "powershell -NoProfile -ExecutionPolicy Bypass -File '$dest/start-in-session.ps1' -Label $label$extra -Vsync $vsync -Minutes $minutes"
 echo "[deploy] started on $host; when the session is over: scripts/fetch-windows-logs.sh --host $host --dest $dest"
