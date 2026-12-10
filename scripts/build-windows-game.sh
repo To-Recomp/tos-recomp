@@ -16,6 +16,8 @@
 #   --out DIR           the folder to write: bin/tos_game.exe and recomplauncher.json (default DIR/pack in --work)
 #   --rebuild-toolkit   build the Windows toolkit again (it is reused when it exists)
 #
+# TOS_GAME_CFLAGS='-O2 -DGCRECOMP_FORCE_INLINE_MEMORY' (environment): extra compile flags for the generated code, after the toolkit's (the last -O wins).
+#
 # Nothing derived from the game is ever committed or shipped: the output folder holds the generated game executable
 # and stays on the machines of the owner of the discs. The disc files are not copied here: send them with rsync.
 set -euo pipefail
@@ -78,6 +80,9 @@ done
 echo "[win] compiling the generated code for Windows"
 read -r std < <(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["build"]["std"])' "$toolkit/toolkit.json")
 mapfile -t flags < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["build"]["flags"]))' "$toolkit/toolkit.json")
+# TOS_GAME_CFLAGS="-O2 -DGCRECOMP_FORCE_INLINE_MEMORY": extra compile flags for the generated code, after the toolkit's (the last -O wins).
+# shellcheck disable=SC2206
+flags+=(${TOS_GAME_CFLAGS:-})
 mapfile -t libs < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["build"]["libs"]))' "$toolkit/toolkit.json")
 mapfile -t syslibs < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["build"]["system_libs"]))' "$toolkit/toolkit.json")
 cxx=("$zig" c++ -target x86_64-windows-gnu)
