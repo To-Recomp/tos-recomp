@@ -44,7 +44,7 @@ def main():
 
     samples = []
     for line in open(a.log, errors='replace'):
-        m = re.match(r'\[rip\] t=([\d.]+) since=([\d.]+) rip=([0-9a-f]+)(?: mod=(\S+))? st=([0-9a-f,]*)(?: fr=(\S*))?', line)
+        m = re.match(r'\[rip\] t=([\d.]+) since=([\d.]+)(?: gt=[0-9a-f]+)? rip=([0-9a-f]+)(?: mod=(\S+))? st=([0-9a-f,]*)(?: fr=(\S*))?', line)
         if m and float(m.group(1)) >= a.t0:
             scan = [int(x, 16) for x in m.group(5).split(',') if x]
             chain = [int(x, 16) for x in (m.group(6) or '').split(',') if x and re.fullmatch('[0-9a-f]+', x)]   # the unwound chain when the log has it
