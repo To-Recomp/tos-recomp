@@ -126,7 +126,7 @@ if [ "$with_zig" = 1 ]; then
   done
 fi
 cp -r "$gcrecomp/include/gcrecomp" "$out/include/"
-cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$out/src/"
+cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$here/src/lzx.cpp" "$here/src/lzx.hpp" "$here/src/lzx_hle.cpp" "$here/src/lzx_hle.hpp" "$out/src/"
 cp "$here/dumps.toml" "$out/dumps.toml"
 # Every release the repository has symbols for: <ID>.csv, <ID>.manual.csv, <ID>.extra_funcs.txt, <ID>.rels.txt, <ID>.patches.txt when there is one (names and
 # addresses, no game data). tos-prepare picks the files of the release it identifies from the discs.
@@ -164,7 +164,7 @@ tk = {
     "symbols": {"dir": "symbols"},
     "build": {
         "include": ["include"],
-        "sources": ["src/game_main.cpp"],
+        "sources": ["src/game_main.cpp", "src/lzx.cpp", "src/lzx_hle.cpp"],
         "std": "gnu++20",
         # Zig's clang writes debug information unless told not to: -g0 makes the objects of the real game 6 times
         # smaller (15.7 MB instead of 94 MB for the biggest file) and the compiler 45% leaner (1.4 GB instead of 2.6 GB).
