@@ -12,6 +12,7 @@
 
 #include "gcrecomp/runtime.h"
 #include "gcrecomp/vi.h"
+#include "lzx_hle.hpp"
 #include "recomp_funcs.h"
 
 void register_recompiled_functions(gcrecomp::FuncTable& table);

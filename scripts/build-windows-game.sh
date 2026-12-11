@@ -88,7 +88,9 @@ mapfile -t syslibs < <(python3 -c 'import json,sys; print("\n".join(json.load(op
 cxx=("$zig" c++ -target x86_64-windows-gnu)
 export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-cache"
 obj="$work/obj"; rm -rf "$obj"; mkdir -p "$obj"
-sources=("$gen"/*.cpp "$toolkit/src/game_main.cpp")
+mapfile -t tk_sources < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["build"]["sources"]))' "$toolkit/toolkit.json")
+sources=("$gen"/*.cpp)
+for s in "${tk_sources[@]}"; do sources+=("$toolkit/$s"); done
 printf '%s\n' "${sources[@]}" | xargs -P "$jobs" -I{} bash -c '
   set -e; src="$1"; o="$2/$(basename "$src" .cpp).o"; shift 2
   "$@" -c "$src" -o "$o"' _ {} "$obj" "${cxx[@]}" -std="$std" "${flags[@]}" -I"$toolkit/include" -I"$gen"
