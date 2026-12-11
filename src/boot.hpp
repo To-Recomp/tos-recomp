@@ -12,6 +12,7 @@
 
 #include "gcrecomp/runtime.h"
 #include "gcrecomp/vi.h"
+#include "lzx_hle.hpp"
 #include "recomp_funcs.h"
 
 void register_recompiled_functions(gcrecomp::FuncTable& table);
@@ -119,6 +120,7 @@ inline bool setup(const char* dol, const char* files, uint32_t& entry, bool verb
     std::fprintf(stderr, "cannot load %s\n", dol);
     return false;
   }
+  tos::register_lzx_hle();   // before the first call: the generated code looks its replacements up once
   register_recompiled_functions(g_func_table);
   return true;
 }
