@@ -18,6 +18,7 @@ case_list() {  # the cases that exist for a release
   local r="$1"
   want_case battle && echo battle
   want_case disc2 && echo disc2
+  [[ " $cases " == *" cutscenes "* ]] && [ "$r" = gqsf ] && echo cutscenes   # only when asked for: the movies and the opening event, French only, from a blank card (gqsf-cutscenes.txt), 14 minutes
   want_case own && [ -n "${own[$r]:-}" ] && echo own
   return 0
 }
@@ -38,17 +39,19 @@ disc_files() {  # prints the two disc images of a release, unpacking the Japanes
 # save_presses GCI prints how many presses of D reach the file of that save.
 save_presses() { local n; n=$(dd if="$1" bs=1 skip=12 count=3 status=none | sed 's/^0*//'); echo "${n:-0}"; }
 
+# case_options: environment variables a case wants on top of the screenshot folder (set by make_card; `NAME=VALUE;NAME=VALUE`)
 # make_card RELEASE CASE CARDFILE: writes the card and sets `script_file` (the input script to play, a file under tests/input-scripts or a copy of
 # gqse-load-save.txt with the presses of D that reach the save, made in $work/gen-scripts) and `secs` (how long the script needs at most)
 make_card() {
   local r="$1" c="$2" card="$3" id="${code[$1]}" gci n
-  rm -f "$card"
+  rm -f "$card"; case_options=""
   case "$c" in
+    cutscenes) script_file="$scripts_dir/gqsf-cutscenes.txt"; secs=960; case_options="GP_SHOT_EVERY=1200" ;;  # no card: the game formats a blank one
     battle) "$card_gci" "$card" import "$usa_world" --game-code "$id" > /dev/null; script_file="$scripts_dir/gqse-load-battle.txt"; secs=480 ;;  # the script presses D once: TOS_001
     disc2)  gci="$usa_disc2" ;;
     own)    gci="$lib/${own[$r]}" ;;
   esac
-  if [ "$c" != battle ]; then
+  if [ "$c" != battle ] && [ "$c" != cutscenes ]; then
     if [ "$c" = disc2 ]; then "$card_gci" "$card" import "$gci" --game-code "$id" > /dev/null; else "$card_gci" "$card" import "$gci" > /dev/null; fi
     n=$(save_presses "$gci"); mkdir -p "$work/gen-scripts"; script_file="$work/gen-scripts/$r-$c.txt"
     awk -v n="$n" '{print} /slot A: the list of saves/ {for (i = 0; i < n; i++) print "press D; wait 60                                  # down to the save"}' "$scripts_dir/gqse-load-save.txt" > "$script_file"
