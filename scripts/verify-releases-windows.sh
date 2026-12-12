@@ -11,6 +11,9 @@
 #   --work      scratch folder for tos-prepare, cards, reports and pictures (default /var/tmp/tos-verify-win)
 #   --win-work  scratch folder of build-windows-game.sh (Zig, the Windows toolkit, generated code; default /var/tmp/tos-win-build): several GB, deleted
 #               at the end unless --keep (a run of one release at a time needs --keep, or it makes the toolkit again every time)
+#   --variant 'TAG|A=1;B=2'   also play every case under other conditions: TAG is added to the names of the run, its pictures and its report line, and
+#               A=1;B=2 are environment variables for the game (repeatable; the plain run is always made). The original timing of a PAL game:
+#               --variant 'hz50|GCRECOMP_VI_HZ=50;GCRECOMP_PATCHES='
 #   --dest      folder on the Windows machine, relative to the user's home (default tos-verify): NOT the folder of the player's own install (tos-win),
 #               whose memory card holds the player's progress; this one has its own game/, work/ and logs/ and is replaced release after release
 # Writes (appends to) DIR/report.txt (release, case, verdict, errors, pictures, images per second median/p10/min, share of late frames, how the window closed; a game that runs at half the video rate
@@ -21,12 +24,12 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
 releases="gqsf gqse gtoj gqsd gqsi gqsp gqss"; cases=""; work=/var/tmp/tos-verify-win; winwork=/var/tmp/tos-win-build; keep=0; dry=0; jobs=4
-host=win; dest=tos-verify; lib="/mnt/library/games/Tales of/Symphonia/GameCube"
+host=win; dest=tos-verify; tag=; extra=; variants=(); lib="/mnt/library/games/Tales of/Symphonia/GameCube"
 while [ $# -gt 0 ]; do
   case "$1" in
     --releases) releases="$2"; shift 2 ;; --cases) cases="$2"; shift 2 ;; --work) work="$2"; shift 2 ;; --win-work) winwork="$2"; shift 2 ;;
     --host) host="$2"; shift 2 ;; --dest) dest="$2"; shift 2 ;; --library) lib="$2"; shift 2 ;; --keep) keep=1; shift ;;
-    --dry-run) dry=1; shift ;; --jobs) jobs="$2"; shift 2 ;;
+    --dry-run) dry=1; shift ;; --jobs) jobs="$2"; shift 2 ;; --variant) variants+=("$2"); shift 2 ;;
     -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -63,15 +66,18 @@ fi
 "$here/scripts/make-toolkit.sh" --gcrecomp "$gcrecomp" --out "$work/toolkit" --build "$work/gcrecomp-build" --jobs "$jobs" > "$work/toolkit.log" 2>&1
 
 run_case() {  # release case: one scripted session on the Windows machine
-  local r="$1" c="$2" inst="$work/inst-$1" card script_file secs minutes label="vw-$1-$2" shots="$work/shots/$1-$2" raw="$work/winshots/$1-$2"
+  local r="$1" c="$2" inst="$work/inst-$1" card script_file secs minutes name="$1-$2${tag:+-$tag}" label="vw-$1-$2${tag:+-$tag}" shots="$work/shots/$1-$2${tag:+-$tag}" raw="$work/winshots/$1-$2${tag:+-$tag}"
   card="$work/card-$1-$2.raw"; make_card "$r" "$c" "$card"
   minutes=$(( (secs + 59) / 60 + 1 ))
-  ssh "$host" "New-Item -ItemType Directory -Force '$dest/work' | Out-Null; Remove-Item -Recurse -Force '$dest/shots/$r-$c' -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force '$dest/shots/$r-$c' | Out-Null" || true
-  rsync -a "$card" "$host:$dest/work/card-a.raw"
+  local audio_opt=""; [ "$c" != cutscenes ] || audio_opt="GCRECOMP_DUMP_AUDIO=$winhome\\$dest\\audio\\$name.wav;GCRECOMP_AUDIO_TRACE=1"   # the sound of the movies and the voices
+  ssh "$host" "New-Item -ItemType Directory -Force '$dest/work' | Out-Null; Remove-Item -Recurse -Force '$dest/shots/$name','$dest/audio/$name.wav' -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force '$dest/shots/$name','$dest/audio' | Out-Null" || true
+  if [ -f "$card" ]; then rsync -a "$card" "$host:$dest/work/card-a.raw"
+  else ssh "$host" "Remove-Item -Force '$dest/work/card-a.raw' -ErrorAction SilentlyContinue" || true; fi   # a case with no card: the game formats a blank one
   "$here/scripts/windows-session.sh" --dest "$dest" --label "$label" --minutes "$minutes" --no-sample --script "$script_file" \
-    --options "TOS_SCREENSHOT_DIR=$winhome\\$dest\\shots\\$r-$c;GP_SHOT_EVERY=600" > "$work/session-$r-$c.log" 2>&1 || true
+    --options "TOS_SCREENSHOT_DIR=$winhome\\$dest\\shots\\$name;GP_SHOT_EVERY=600;$audio_opt;$case_options;$extra" > "$work/session-$name.log" 2>&1 || true
   rm -rf "$raw"; mkdir -p "$raw" "$shots"
-  rsync -a "$host:$dest/shots/$r-$c/" "$raw/"
+  rsync -a "$host:$dest/shots/$name/" "$raw/"
+  mkdir -p "$work/audio"; rsync -a "$host:$dest/audio/$name.wav" "$work/audio/$name.wav" 2>/dev/null || true
   local run; run="$(ls -1 "$logs" | grep -- "-$label\$" | tail -n1 || true)"
   local d="$logs/$run" errors=0 stuck=0 last="" markers shotn late closed="?"
   if [ -n "$run" ] && [ -d "$d" ]; then
@@ -92,13 +98,14 @@ PY
     errors=1; late=n/a; last="no log fetched"
   fi
   shotn=$(ls "$raw"/*.ppm 2>/dev/null | wc -l)
-  local fps; fps=$(awk -v l="$label" '$1 ~ l"$" {print $6 "/" $7 "/" $8}' "$work/session-$r-$c.log" | head -n1); fps="${fps:-n/a}"  # median / p10 / min images per second
+  local fps; fps=$(awk -v l="$label" '$1 ~ l"$" {print $6 "/" $7 "/" $8}' "$work/session-$name.log" | head -n1); fps="${fps:-n/a}"  # median / p10 / min images per second
   markers=$(ls "$raw"/*.ppm 2>/dev/null | xargs -r -n1 basename | sed 's/\.ppm$//' | grep -v '^frame' | tr '\n' ' ')
   for p in "$raw"/*.ppm; do [ -f "$p" ] && magick "$p" -resize 50% "$shots/$(basename "${p%.ppm}").png"; done
   local same; same=$(unchanged "$raw" "$script_file")
   rm -rf "$raw"
   local v; v=$(verdict "$script_file" "$errors" "$markers" "$stuck" "$same")
-  printf '%-5s %-7s %-10s errors=%s shots=%s fps=%s late=%s closed=%s | %s | %s\n' "$r" "$c" "$v" "$errors" "$shotn" "$fps" "$late" "$closed" "$last" "$markers" | tee -a "$report"
+  if [ -f "$work/audio/$name.wav" ]; then python3 "$here/scripts/audio-activity.py" "$work/audio/$name.wav" --timeline | tee "$work/audio/$name.txt" | head -n 2 | tail -n 1 | sed "s/^/  audio $name:/"; fi
+  printf '%-5s %-14s %-10s errors=%s shots=%s fps=%s late=%s closed=%s | %s | %s\n' "$r" "$c${tag:+-$tag}" "$v" "$errors" "$shotn" "$fps" "$late" "$closed" "$last" "$markers" | tee -a "$report"
 }
 
 for r in $releases; do
@@ -124,7 +131,12 @@ for r in $releases; do
     sleep 8
   done
   [ "$sent" = 1 ] || { echo "$r deploy FAILED (see $work/deploy-$r.log)" | tee -a "$report"; continue; }
-  for c in $list; do echo "== $r: $c"; run_case "$r" "$c"; done
+  for c in $list; do
+    for v in "" "${variants[@]}"; do
+      tag="${v%%|*}"; extra="${v#*|}"; [ -n "$v" ] || extra=""
+      echo "== $r: $c${tag:+ ($tag)}"; run_case "$r" "$c"
+    done
+  done
   rm -rf "$winwork/pack-$r"
   [ "$keep" = 1 ] || rm -rf "$work/inst-$r"
 done
