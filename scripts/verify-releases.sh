@@ -62,11 +62,11 @@ fi
 "$here/scripts/make-toolkit.sh" --gcrecomp "$gcrecomp" --out "$work/toolkit" --build "$work/gcrecomp-build" --jobs "$jobs" > "$work/toolkit.log" 2>&1
 
 run_case() {  # release case
-  local r="$1" c="$2" id="${code[$1]}" inst="$work/inst-$1" out="$work/run-$1-$2" card script secs
+  local r="$1" c="$2" id="${code[$1]}" inst="$work/inst-$1" out="$work/run-$1-$2" card script_file secs
   card="$work/card-$1-$2.raw"; make_card "$r" "$c" "$card"
   rm -rf "$out"; mkdir -p "$out"
   ( cd "$inst" && ulimit -s unlimited &&
-    GCRECOMP_CARD_IMAGE="$card" TOS_SCRIPT="@$scripts_dir/$script" TOS_SCREENSHOT_DIR="$out" TOS_HEADLESS=1 \
+    GCRECOMP_CARD_IMAGE="$card" TOS_SCRIPT="@$script_file" TOS_SCREENSHOT_DIR="$out" TOS_HEADLESS=1 \
     SDL_VIDEO_DRIVER=offscreen SDL_AUDIODRIVER=dummy GCRECOMP_AUDIO=null GP_SHOT_EVERY=600 \
     timeout $((secs + 40)) bin/tos_game game/sys/main.dol game/files > "$out/run.log" 2>&1 ) || true
   local shots errors last markers
@@ -77,7 +77,7 @@ run_case() {  # release case
   mkdir -p "$work/shots/$r-$c"
   for p in "$out"/*.ppm; do [ -f "$p" ] && magick "$p" -resize 50% "$work/shots/$r-$c/$(basename "${p%.ppm}").png"; done
   local stuck; stuck=$(grep -a -c -E "$stuck_pattern" "$out/run.log" || true)
-  local verdict; verdict=$(verdict "$script" "$errors" "$markers" "$stuck" "$(unchanged "$out" "$script")")
+  local verdict; verdict=$(verdict "$script_file" "$errors" "$markers" "$stuck" "$(unchanged "$out" "$script_file")")
   printf '%-5s %-7s %-10s errors=%s shots=%s | %s | %s\n' "$r" "$c" "$verdict" "$errors" "$shots" "$last" "$markers" | tee -a "$report"
 }
 
