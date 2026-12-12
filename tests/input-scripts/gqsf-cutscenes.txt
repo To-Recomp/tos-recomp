@@ -1,0 +1,32 @@
+# Tales of Symphonia (GQSF, French): the cutscenes of the beginning, from a blank card, nobody touching anything but the game's own pace:
+#   1. the opening movie (mov/op.h4m, 120 s) played to its end (no START), then the title;
+#   2. a new game: the movie mov/s01.h4m (64 s);
+#   3. the classroom event (ev/sce_001_009.afs, voices, A every 45 frames) until Lloyd is under the player's control (lloyd_ex.bin).
+# Inputs only, no game data. Pictures are named after the second of the movie they show; with GP_SHOT_EVERY=1200 the run also keeps one picture
+# every 20 s. About 14 min at 60 Hz (`seconds`: 960). Run with GCRECOMP_DUMP_AUDIO to check the sound of each part against the [script] lines.
+# Blank card: 'Formater' (3rd entry) -> 'Oui' -> dismiss 'Formatage termine'.
+wait 200; press D; wait 20; press D; wait 20; press A
+wait 60; press U; wait 20; press A
+wait 150; press A
+wait-file mov/op.h4m timeout=60
+wait-seconds 10
+shot op-10s
+wait-seconds 50
+shot op-60s
+wait-seconds 50
+shot op-110s
+wait-file title.tpl timeout=60                    # the movie ends by itself
+wait 500
+shot title
+press-until-file map/isa_i06 A every=100 hold=10  # Nouvelle partie
+press-until-file mov/s01 D A every=40             # 'Modifier les parametres?' -> 'Pas maintenant', if shown
+wait-seconds 10
+shot s01-10s
+wait-seconds 30
+shot s01-40s
+wait-file map/isa_t02 timeout=120                 # the school corridor loads after the movie
+wait 800
+shot classroom-start
+press-until-file lloyd_ex.bin A every=45 hold=6 timeout=900
+wait 300
+shot classroom-control

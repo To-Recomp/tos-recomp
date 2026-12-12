@@ -49,6 +49,7 @@ The toolkit ships the symbol files of every release, and `tos-prepare` takes tho
 | `<ID>.csv` | `addr,name` of the SDK functions in this release's `main.dol` (`--csv`) | yes |
 | `<ID>.extra_funcs.txt` | function entries reached only through pointers (`--extra-funcs`) | yes |
 | `<ID>.rels.txt` | the `.rel` files the game loads, one name per line (in the root of the disc's `files/`, `#` comments): exactly what is passed to `--rel` | yes (a game that loads no module has a file with comments only) |
+| `<ID>.patches.txt` | game patches (`--patches`: a conditional branch of a module that is also taken while `GCRECOMP_PATCHES=<name>` is set when the game runs; gcrecomp `docs/REL_MODULES.md`, "Game patches") | no |
 | `<ID>.manual.csv` | names set by hand, with their evidence (already merged into the CSV; for the developers, not read) | no |
 
 The addresses are those of that release's own `main.dol` (every release has its own, and its own `.rel` files), so another release's files never apply. A release that lacks one of the three needed files is **refused in the `verify` stage** (exit 3, "has no symbols in this toolkit (missing ...)"), before any disc is copied: the build would translate the wrong code. A `.rel` named by the list that the disc does not have is refused there too. The release's status in `dumps.toml` is independent: a release with symbols but `unsupported` still warns that it has not been tested.

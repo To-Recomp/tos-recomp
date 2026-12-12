@@ -1,0 +1,81 @@
+# Tales of Symphonia (GQSF, French): the same start as gqsf-world-map-battle.txt, then FIVE battles in a row on the world map (each one walked into,
+# fought with the attack button until the victory music, then the results screens). The heavier and longer battles of this mix are where the frame rate
+# dips: compare builds with scripts/route-phases.py (one row per scene) and scripts/late-frames.py. Inputs only, no game data.
+# Markers: 'load-confirm', 'field-start', 'village-exit', 'world-map', then 'battle-N-start', 'battle-N-hud', 'battle-N-end' (N = 1..5).
+# About 10 minutes of wall time (`seconds`: 900).
+wait-file mov/op.h4m timeout=120
+press S                                           # START skips the opening movie
+wait-file title.tpl timeout=30
+wait 500
+press D; wait 60                                  # New Game / Load Game: the second entry
+press A; wait 250                                 # Load
+press A; wait 200                                 # slot A: the list of saves
+press A; wait 200                                 # load this game data from the memory card?
+wait-still 20
+shot load-confirm
+press A                                           # Oui
+wait-file map/isa timeout=60                      # the village's map
+wait 900
+shot field-start
+stick right hold=200; wait 210                    # to the gate
+stick up hold=150; wait 160
+stick up hold=150; wait 160
+stick up hold=150; wait 160
+stick up+right hold=200; wait 210                 # up the path to the exit
+stick up+right hold=200; wait 210
+stick up+right hold=200; wait 210
+stick up+right hold=200; wait 210
+shot village-exit
+press A                                           # "Sortir"
+wait 900
+shot world-map
+stick-until-file s/bgm_b000 down left down right every=240 timeout=150   # walk in a square until a battle starts
+shot battle-1-start
+wait 400
+shot battle-1-hud
+press-until-file s/bgm_b010 A every=15 hold=5 timeout=120                # attack until the victory music
+shot battle-1-end
+press A; wait 120                                                        # through the results screens
+press A; wait 120
+press A; wait 120
+press A; wait 300
+stick-until-file s/bgm_b000 down left down right every=240 timeout=150   # walk in a square until a battle starts
+shot battle-2-start
+wait 400
+shot battle-2-hud
+press-until-file s/bgm_b010 A every=15 hold=5 timeout=120                # attack until the victory music
+shot battle-2-end
+press A; wait 120                                                        # through the results screens
+press A; wait 120
+press A; wait 120
+press A; wait 300
+stick-until-file s/bgm_b000 down left down right every=240 timeout=150   # walk in a square until a battle starts
+shot battle-3-start
+wait 400
+shot battle-3-hud
+press-until-file s/bgm_b010 A every=15 hold=5 timeout=120                # attack until the victory music
+shot battle-3-end
+press A; wait 120                                                        # through the results screens
+press A; wait 120
+press A; wait 120
+press A; wait 300
+stick-until-file s/bgm_b000 down left down right every=240 timeout=150   # walk in a square until a battle starts
+shot battle-4-start
+wait 400
+shot battle-4-hud
+press-until-file s/bgm_b010 A every=15 hold=5 timeout=120                # attack until the victory music
+shot battle-4-end
+press A; wait 120                                                        # through the results screens
+press A; wait 120
+press A; wait 120
+press A; wait 300
+stick-until-file s/bgm_b000 down left down right every=240 timeout=150   # walk in a square until a battle starts
+shot battle-5-start
+wait 400
+shot battle-5-hud
+press-until-file s/bgm_b010 A every=15 hold=5 timeout=120                # attack until the victory music
+shot battle-5-end
+press A; wait 120                                                        # through the results screens
+press A; wait 120
+press A; wait 120
+press A; wait 300

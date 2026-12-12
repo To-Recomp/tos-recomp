@@ -5,6 +5,7 @@ the direct callers of an address with the instructions that set up r3-r5 before 
   dol-disasm.py MAIN.DOL --range 0x800F94A8:0x800F9528      # disassemble
   dol-disasm.py MAIN.DOL --callers 0x800F94A8 [--context 8] [--limit 10]
   dol-disasm.py MAIN.DOL --range A:B --names symbols/GQSF.csv     # name the branch targets
+  dol-disasm.py files/FR_m_Top2field.rel --rel-section 2 --range 0x9000D1A0:0x9000D2A0   # a .rel's code section, at 0x90000000
 With --names (repeatable) every bl/b target that has a name in the CSV is annotated, and each caller shown by
 --callers is headed with the named function it lies in.
 Needs the capstone Python package.
@@ -30,6 +31,14 @@ def load(path):
     return [(addr[i], d[off[i]:off[i] + size[i]]) for i in range(18) if size[i] and addr[i]]
 
 
+def load_rel(path, section, base):
+    """One section of a .rel module, placed at `base`; its relocated operands (calls out, data) show unrelocated."""
+    d = open(path, 'rb').read()
+    count, table = struct.unpack('>II', d[0x0C:0x14])
+    off, length = struct.unpack('>II', d[table + 8 * section:table + 8 * section + 8])
+    return [(base, d[off & ~3:(off & ~3) + length])]
+
+
 def word(secs, a):
     for base, data in secs:
         if base <= a < base + len(data):
@@ -45,8 +54,10 @@ def main():
     ap.add_argument('--context', type=int, default=8, help='instructions shown before each call')
     ap.add_argument('--limit', type=int, default=10)
     ap.add_argument('--names', action='append', help='addr,name CSV used to annotate branch targets (repeatable)')
+    ap.add_argument('--rel-section', type=int, help='the file is a .rel module: disassemble this section (the code is usually 1 or 2), at --rel-base')
+    ap.add_argument('--rel-base', type=lambda x: int(x, 0), default=0x90000000, help='address given to that section (default 0x90000000, as in the generated sources)')
     a = ap.parse_args()
-    secs = load(a.dol)
+    secs = load_rel(a.dol, a.rel_section, a.rel_base) if a.rel_section is not None else load(a.dol)
     md = Cs(CS_ARCH_PPC, MODE)
 
     names = {}

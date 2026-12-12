@@ -118,12 +118,19 @@ if [ "$with_zig" = 1 ]; then
   cp "$build/_deps/sdl3-build/libSDL3.a" "$out/lib/"
   cp "$build/_deps/sdl3-src/LICENSE.txt" "$out/licenses/SDL3-LICENSE.txt"
 fi
+# A library with two members of one name links the first (oldest) one: refuse such an archive (packaging/zig-toolchain.cmake says how it happens).
+if [ "$with_zig" = 1 ]; then
+  for lib in "$out"/lib/*.a; do
+    dup="$("$zig" ar t "$lib" | sort | uniq -d | head -n 3 | tr '\n' ' ')"
+    [ -z "$dup" ] || { echo "$lib has members that appear twice ($dup): delete the build folder $build and build again" >&2; exit 1; }
+  done
+fi
 cp -r "$gcrecomp/include/gcrecomp" "$out/include/"
-cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$out/src/"
+cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$here/src/lzx.cpp" "$here/src/lzx.hpp" "$here/src/lzx_hle.cpp" "$here/src/lzx_hle.hpp" "$out/src/"
 cp "$here/dumps.toml" "$out/dumps.toml"
-# Every release the repository has symbols for: <ID>.csv, <ID>.manual.csv, <ID>.extra_funcs.txt, <ID>.rels.txt (names and
+# Every release the repository has symbols for: <ID>.csv, <ID>.manual.csv, <ID>.extra_funcs.txt, <ID>.rels.txt, <ID>.patches.txt when there is one (names and
 # addresses, no game data). tos-prepare picks the files of the release it identifies from the discs.
-for f in "$here"/symbols/*.csv "$here"/symbols/*.extra_funcs.txt "$here"/symbols/*.rels.txt; do
+for f in "$here"/symbols/*.csv "$here"/symbols/*.extra_funcs.txt "$here"/symbols/*.rels.txt "$here"/symbols/*.patches.txt; do
   [ -f "$f" ] && cp "$f" "$out/symbols/"
 done
 ls "$out"/symbols/*.rels.txt >/dev/null 2>&1 || { echo "no symbols/<ID>.rels.txt in $here/symbols" >&2; exit 1; }
@@ -157,7 +164,7 @@ tk = {
     "symbols": {"dir": "symbols"},
     "build": {
         "include": ["include"],
-        "sources": ["src/game_main.cpp"],
+        "sources": ["src/game_main.cpp", "src/lzx.cpp", "src/lzx_hle.cpp"],
         "std": "gnu++20",
         # Zig's clang writes debug information unless told not to: -g0 makes the objects of the real game 6 times
         # smaller (15.7 MB instead of 94 MB for the biggest file) and the compiler 45% leaner (1.4 GB instead of 2.6 GB).
