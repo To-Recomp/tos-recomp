@@ -39,7 +39,27 @@ done
 
 gcrecomp="$here/../gcrecomp"
 scripts_dir="$here/tests/input-scripts"
-. "$here/scripts/lib-verify.sh"
+usa_saves="$lib/USA/saves"
+usa_world="$usa_saves/maxdrive-9012-002-start-at-the-world-map-outside-of-dirk-s-house.gci"
+usa_disc2="$usa_saves/usb-6826-beginning-of-disc-2.gci"
+
+# release -> game code, disc folder (relative to the library), "own" saves (space separated, relative to the library)
+declare -A code=([gqse]=GQSE [gtoj]=GTOJ [gqsd]=GQSD [gqsi]=GQSI [gqsp]=GQSP [gqss]=GQSS)
+declare -A folder=([gqse]="USA/DL-DOL-GQSE-USA" [gtoj]="JPN/DL-DOL-GTOJ-JPN" [gqsd]="EUR/DL-DOL-GQSD-NOE" [gqsi]="EUR/DL-DOL-GQSI-ITA"
+                   [gqsp]="EUR/DL-DOL-GQSP-UKV" [gqss]="EUR/DL-DOL-GQSS-ESP")
+declare -A own=([gqsd]="EUR/saves/usb-23702-game-beaten-twice-saves-before-the-last-boss-save-for.gci"
+                [gtoj]="JPN/saves/usb-16574-clear-game-save-file.gci")
+# the script that loads it: the list opens on entry 2; the German save is the file TOS_002 (entry 3), the Japanese one TOS_001 (entry 2)
+declare -A own_script=([gqsd]=load-save-entry3.txt [gtoj]=gqse-load-save.txt)
+
+want_case() { [ -z "$cases" ] || [[ " $cases " == *" $1 "* ]]; }
+case_list() {  # the cases that exist for a release
+  local r="$1"
+  want_case battle && echo battle
+  want_case disc2 && echo disc2
+  want_case own && [ -n "${own[$r]:-}" ] && echo own
+  return 0
+}
 
 if [ "$dry" = 1 ]; then
   for r in $releases; do
@@ -61,23 +81,42 @@ fi
 # the toolkit is made from the gcrecomp checkout as it is now (its build folder under --work is incremental)
 "$here/scripts/make-toolkit.sh" --gcrecomp "$gcrecomp" --out "$work/toolkit" --build "$work/gcrecomp-build" --jobs "$jobs" > "$work/toolkit.log" 2>&1
 
+disc_files() {  # prints the two disc images of a release, unpacking the Japanese .7z archives first
+  local r="$1" dir="$lib/${folder[$r]}"
+  if [ "$r" = gtoj ]; then
+    mkdir -p "$work/gtoj-iso"
+    for n in 1 2; do
+      [ -n "$(ls "$work/gtoj-iso"/*"Disc $n"*.iso 2>/dev/null)" ] || 7z x -y -o"$work/gtoj-iso" "$dir/Tales of Symphonia (Japan) (Disc $n).7z" > /dev/null
+    done
+    dir="$work/gtoj-iso"
+  fi
+  for n in 1 2; do ls "$dir"/*"Disc $n"*.iso "$dir"/*"Disc $n"*.rvz 2>/dev/null | head -n1 || true; done
+}
+
 run_case() {  # release case
-  local r="$1" c="$2" id="${code[$1]}" inst="$work/inst-$1" out="$work/run-$1-$2" card script_file secs
-  card="$work/card-$1-$2.raw"; make_card "$r" "$c" "$card"
+  local r="$1" c="$2" id="${code[$1]}" inst="$work/inst-$1" out="$work/run-$1-$2" card script secs
+  card="$work/card-$1-$2.raw"; rm -f "$card"
+  case "$c" in
+    battle) "$card_gci" "$card" import "$usa_world" --game-code "$id" > /dev/null; script=gqse-load-battle.txt; secs=480 ;;
+    disc2)  "$card_gci" "$card" import "$usa_disc2" --game-code "$id" > /dev/null; script=gqse-load-save.txt; secs=150 ;;
+    own)    for s in ${own[$r]}; do "$card_gci" "$card" import "$lib/$s" > /dev/null; done; script=${own_script[$r]}; secs=150 ;;
+  esac
   rm -rf "$out"; mkdir -p "$out"
   ( cd "$inst" && ulimit -s unlimited &&
-    GCRECOMP_CARD_IMAGE="$card" TOS_SCRIPT="@$script_file" TOS_SCREENSHOT_DIR="$out" TOS_HEADLESS=1 \
+    GCRECOMP_CARD_IMAGE="$card" TOS_SCRIPT="@$scripts_dir/$script" TOS_SCREENSHOT_DIR="$out" TOS_HEADLESS=1 \
     SDL_VIDEO_DRIVER=offscreen SDL_AUDIODRIVER=dummy GCRECOMP_AUDIO=null GP_SHOT_EVERY=600 \
     timeout $((secs + 40)) bin/tos_game game/sys/main.dol game/files > "$out/run.log" 2>&1 ) || true
   local shots errors last markers
   shots=$(ls "$out"/*.ppm 2>/dev/null | wc -l)
-  errors=$(grep -a -c -E "$error_pattern" "$out/run.log" || true)
+  errors=$(grep -a -c -E 'FATAL|unresolved|unknown GP command|panic|Segmentation|Aborted|abort\(\)' "$out/run.log" || true)
   last=$(grep -a '^\[script\]' "$out/run.log" | tail -n1 | cut -c1-90)
   markers=$(ls "$out"/*.ppm 2>/dev/null | xargs -r -n1 basename | sed 's/\.ppm$//' | grep -v '^frame' | tr '\n' ' ')
   mkdir -p "$work/shots/$r-$c"
   for p in "$out"/*.ppm; do [ -f "$p" ] && magick "$p" -resize 50% "$work/shots/$r-$c/$(basename "${p%.ppm}").png"; done
-  local stuck; stuck=$(grep -a -c -E "$stuck_pattern" "$out/run.log" || true)
-  local verdict; verdict=$(verdict "$script_file" "$errors" "$markers" "$stuck" "$(unchanged "$out" "$script_file")")
+  local verdict=ok
+  [ "$errors" = 0 ] || verdict=ERRORS
+  local final; final=$(grep -E '^shot ' "$scripts_dir/$script" | tail -n1 | awk '{print $2}')
+  [[ " $markers " == *" $final "* ]] || verdict=INCOMPLETE  # the script did not reach its last picture
   printf '%-5s %-7s %-10s errors=%s shots=%s | %s | %s\n' "$r" "$c" "$verdict" "$errors" "$shots" "$last" "$markers" | tee -a "$report"
 }
 
