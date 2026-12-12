@@ -63,12 +63,12 @@ fi
 "$here/scripts/make-toolkit.sh" --gcrecomp "$gcrecomp" --out "$work/toolkit" --build "$work/gcrecomp-build" --jobs "$jobs" > "$work/toolkit.log" 2>&1
 
 run_case() {  # release case: one scripted session on the Windows machine
-  local r="$1" c="$2" inst="$work/inst-$1" card script secs minutes label="vw-$1-$2" shots="$work/shots/$1-$2" raw="$work/winshots/$1-$2"
+  local r="$1" c="$2" inst="$work/inst-$1" card script_file secs minutes label="vw-$1-$2" shots="$work/shots/$1-$2" raw="$work/winshots/$1-$2"
   card="$work/card-$1-$2.raw"; make_card "$r" "$c" "$card"
   minutes=$(( (secs + 59) / 60 + 1 ))
   ssh "$host" "New-Item -ItemType Directory -Force '$dest/work' | Out-Null; Remove-Item -Recurse -Force '$dest/shots/$r-$c' -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force '$dest/shots/$r-$c' | Out-Null" || true
   rsync -a "$card" "$host:$dest/work/card-a.raw"
-  "$here/scripts/windows-session.sh" --dest "$dest" --label "$label" --minutes "$minutes" --no-sample --script "$scripts_dir/$script" \
+  "$here/scripts/windows-session.sh" --dest "$dest" --label "$label" --minutes "$minutes" --no-sample --script "$script_file" \
     --options "TOS_SCREENSHOT_DIR=$winhome\\$dest\\shots\\$r-$c;GP_SHOT_EVERY=600" > "$work/session-$r-$c.log" 2>&1 || true
   rm -rf "$raw"; mkdir -p "$raw" "$shots"
   rsync -a "$host:$dest/shots/$r-$c/" "$raw/"
@@ -95,9 +95,9 @@ PY
   local fps; fps=$(awk -v l="$label" '$1 ~ l"$" {print $6 "/" $7 "/" $8}' "$work/session-$r-$c.log" | head -n1); fps="${fps:-n/a}"  # median / p10 / min images per second
   markers=$(ls "$raw"/*.ppm 2>/dev/null | xargs -r -n1 basename | sed 's/\.ppm$//' | grep -v '^frame' | tr '\n' ' ')
   for p in "$raw"/*.ppm; do [ -f "$p" ] && magick "$p" -resize 50% "$shots/$(basename "${p%.ppm}").png"; done
-  local same; same=$(unchanged "$raw" "$script")
+  local same; same=$(unchanged "$raw" "$script_file")
   rm -rf "$raw"
-  local v; v=$(verdict "$script" "$errors" "$markers" "$stuck" "$same")
+  local v; v=$(verdict "$script_file" "$errors" "$markers" "$stuck" "$same")
   printf '%-5s %-7s %-10s errors=%s shots=%s fps=%s late=%s closed=%s | %s | %s\n' "$r" "$c" "$v" "$errors" "$shotn" "$fps" "$late" "$closed" "$last" "$markers" | tee -a "$report"
 }
 
