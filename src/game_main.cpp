@@ -4,6 +4,9 @@
 // when it cannot start) and leaves with exit code 0.
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
 
 #include "gcrecomp/gp/gp.h"
 #include "gcrecomp/runtime.h"
@@ -24,6 +27,10 @@ int main(int argc, char** argv) {
   // TOS_SCREENSHOT_DIR saves the frames a scripted run asks for (TOS_SCRIPT `shot`); a player never sets it.
   gp::Config gp_config;
   gp_config.screenshot_dir = std::getenv("TOS_SCREENSHOT_DIR");
+  // The game never copies the disc header to the start of RAM; the cheats are looked up by the id in sys/boot.bin.
+  char disc_id[7] = {};
+  std::ifstream(std::filesystem::path(argv[1]).parent_path() / "boot.bin", std::ios::binary).read(disc_id, 6);
+  gp_config.game_id = disc_id;
   if (!gp::init(gp_config)) {
     const char* headless = std::getenv("TOS_HEADLESS");
     if (!headless || headless[0] != '1') {
