@@ -55,9 +55,10 @@ nlohmann/json  (v3.11.3, header-only, compiled into libtorecomp_overlay_core.a t
     licenses/nlohmann-json-LICENSE.txt)
     Copyright (c) 2013-2022 Niels Lohmann. Source: https://github.com/nlohmann/json.
 
-Cabin  (the settings menu's font, compiled into the game executable from overlay/src/ui/assets; SIL Open Font
-    License 1.1: licenses/OverlayFont-OFL.txt)
-    Copyright 2018 The Cabin Project Authors (https://github.com/impallari/Cabin.git). The font is used unmodified.
+Source Sans 3  (the settings menu's font, Regular and Semibold, compiled into the game executable from
+    overlay/src/ui/assets; SIL Open Font License 1.1: licenses/OverlayFont-OFL.txt)
+    Copyright 2010-2024 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. Source: https://github.com/adobe-fonts/source-sans.
+    The files are subset to the Latin alphabets (same outlines) and renamed "Overlay Sans", as the licence asks of a modified version.
 
 Disc codecs inside tos-prepare (statically linked), to read compressed disc images and the payload:
     zlib      (zlib licence)

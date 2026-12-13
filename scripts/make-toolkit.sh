@@ -108,7 +108,7 @@ cp "$imgui_license" "$out/licenses/ImGui-LICENSE.txt"
 json_license="$build/_deps/nlohmann_json-src/LICENSE.MIT"
 [ -f "$json_license" ] || { echo "no nlohmann/json licence at $json_license" >&2; exit 1; }
 cp "$json_license" "$out/licenses/nlohmann-json-LICENSE.txt"
-# The overlay's font (Cabin, SIL OFL 1.1) is compiled into libtorecomp_overlay.a: ship its licence too.
+# The overlay's font (Source Sans 3, SIL OFL 1.1) is compiled into libtorecomp_overlay.a: ship its licence too.
 [ -f "$overlay/src/ui/assets/OFL.txt" ] || { echo "missing $overlay/src/ui/assets/OFL.txt" >&2; exit 1; }
 cp "$overlay/src/ui/assets/OFL.txt" "$out/licenses/OverlayFont-OFL.txt"
 cp "$overlay/LICENSE" "$out/licenses/overlay-LICENSE.txt"
