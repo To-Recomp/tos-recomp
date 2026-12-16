@@ -27,6 +27,8 @@ int main(int argc, char** argv) {
   // TOS_SCREENSHOT_DIR saves the frames a scripted run asks for (TOS_SCRIPT `shot`); a player never sets it.
   gp::Config gp_config;
   gp_config.screenshot_dir = std::getenv("TOS_SCREENSHOT_DIR");
+  // Only the shots the script asks for, unless GP_SHOT_EVERY asks for periodic frames: a PPM of every frame is 200 MB a second.
+  gp_config.max_screenshots = std::getenv("GP_SHOT_EVERY") ? 0 : -1;
   // The game never copies the disc header to the start of RAM; the cheats are looked up by the id in sys/boot.bin.
   char disc_id[7] = {};
   std::ifstream(std::filesystem::path(argv[1]).parent_path() / "boot.bin", std::ios::binary).read(disc_id, 6);
