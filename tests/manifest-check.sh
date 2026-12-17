@@ -29,11 +29,12 @@ NAMED = {"Space", "Return", "Escape", "Tab", "Backspace", "Shift", "Ctrl", "Alt"
          "Mouse Left", "Mouse Right", "Mouse Middle", "Mouse 4", "Mouse 5", "Wheel Up", "Wheel Down", "Insert",
          "Delete", "Home", "End", "Page Up", "Page Down", "Caps Lock"}
 PAD = {"A", "B", "X", "Y", "Cross", "Circle", "Square", "Triangle", "LB", "RB", "LT", "RT", "Start", "Back",
-       "Left Stick", "Right Stick", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "L3", "R3"}
+       "Left Stick", "Right Stick", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "L3", "R3", "Guide",
+       "Left Stick Up", "Left Stick Down", "Left Stick Left", "Left Stick Right",
+       "Right Stick Up", "Right Stick Down", "Right Stick Left", "Right Stick Right"}
 CONTROLS = ("keyboard", "gamepad")
 KEYS = ["a", "b", "x", "y", "start", "z", "l", "r", "dpad_up", "dpad_down", "dpad_left", "dpad_right",
         "stick_up", "stick_down", "stick_left", "stick_right", "cstick_up", "cstick_down", "cstick_left", "cstick_right"]
-BUTTONS = KEYS[:12]
 failures = []
 
 
@@ -133,7 +134,7 @@ check("canonical block", canon)
 
 # The fragments must cover exactly the keys the game reads (gcrecomp docs/SETTINGS.md and docs/FEATURES.md).
 by_id = {s["id"]: s for s in canon["settings"]}
-for sid, ctl, keys in (("keyboard", "keyboard", KEYS), ("gamepad", "gamepad", BUTTONS)):
+for sid, ctl, keys in (("keyboard", "keyboard", KEYS), ("gamepad", "gamepad", KEYS)):
     got = [a["key"] for a in by_id[sid]["bindings"]["actions"]]
     if got != ["%s/%s" % (ctl, k) for k in keys]:
         bad("canonical block", "%s actions differ from the control keys" % sid)

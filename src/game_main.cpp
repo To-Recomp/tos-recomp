@@ -11,6 +11,7 @@
 #include "gcrecomp/gp/gp.h"
 #include "gcrecomp/runtime.h"
 #include "boot.hpp"
+#include "builtin_cheats.hpp"
 
 using namespace gcrecomp;
 
@@ -33,6 +34,8 @@ int main(int argc, char** argv) {
   char disc_id[7] = {};
   std::ifstream(std::filesystem::path(argv[1]).parent_path() / "boot.bin", std::ios::binary).read(disc_id, 6);
   gp_config.game_id = disc_id;
+  gp_config.builtin_cheats = kBuiltinCheats;
+  gp_config.builtin_cheat_count = kBuiltinCheatCount;
   if (!gp::init(gp_config)) {
     const char* headless = std::getenv("TOS_HEADLESS");
     if (!headless || headless[0] != '1') {
