@@ -125,6 +125,22 @@ scripts/fetch-windows-logs.sh                    # after the session: copies log
 
 The pack holds the disc files and the generated game: never commit it or put it in a release. Delete `/var/tmp/tos-win-build` (1.4 GB) when you are done.
 
+### The cheats that come with the game
+
+`cheats/*.ini` are compiled into `tos_game` and the toolkit (`cmake/builtin_cheats.cmake`; `scripts/make-toolkit.sh` runs `scripts/gen-builtin-cheats.cmake`). The file name lists the
+game ids it serves (`GQS+GTOJ.ini`: every release whose id starts with `GQS`, and the Japanese one). The codes are our own, Dolphin's format, in `GQS+GTOJ.ini`:
+**Gald 9999999**, **Infinite HP** and **Infinite TP** (the nine characters).
+
+The game keeps its state (money, the nine characters) in one structure on its heap, so its address changes with the release while its layout does not. The file uses
+the French release's addresses and an `#@anchor` line (gcrecomp `docs/FEATURES.md`, "Anchors") that tells the runtime how to find the structure in the running game: the
+heap cell of 0x1FA0 bytes whose payload starts with a money of at most 9,999,999 and holds sane HP and TP. The codes move by the difference; where no cell fits, they do nothing.
+
+What is checked: the French release, in the running game (the cell is found at 0x805C0AC0, the cheats write money 9,999,999, 9999 HP and 999 TP into the nine
+characters, a RAM recording shows it). What is not: the other releases (no disc of them in the repository's working copy): there the cheats work if the structure is found, and
+the log (`[features] anchor "save": ...`) says whether it was. Layout, measured on the French release: money at +0x000; character n (0 Lloyd, 1 Colette, 2 Genis, 3 Kratos, 8 the
+ninth) at +0x2CA + 0x118 * n with HP, TP, maximum HP and maximum TP at +0x00, +0x02, +0x24, +0x26 (16 bits). To add a cheat for another field, find it with
+`tools/gprec-ram.py` (gcrecomp) on an F9 recording of the game with a known value on screen; keep every address inside the anchor's structure.
+
 ## 5. Conventions
 
 - English for code, commits, issues. GPL v3 for this repository, MIT for the `gcrecomp` fork. Sign every commit (`git commit -s`): a CI check enforces it.
