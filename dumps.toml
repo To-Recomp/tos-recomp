@@ -1,4 +1,4 @@
-# Known dumps for Tales of Symphonia (GameCube). Format 1, read by torecomp::Database.
+# Known dumps for Tales of Symphonia (GameCube, PlayStation 2). Format 1, read by torecomp::Database.
 #
 # sha1          Whole-image SHA-1 as listed by Redump. A match is "Redump verified".
 # content_sha1  Hash of the game's files (see common/include/torecomp/content.hpp). A match is
@@ -230,3 +230,23 @@ redump_id = 21428
 serial = "DL-DOL-GQSS-1-ESP"
 sha1 = "0d51d99a86177795e2347d17986da5c03c81f9a6"
 content_sha1 = "978f1a6a97a2890411ac981b9927e027e2f199ed"
+
+# PlayStation 2. A disc is matched on `serial` (the product code of the boot executable, read from
+# SYSTEM.CNF) and `size`; `game_id` repeats the serial's four letters. There is no content_sha1 for these
+# images: only the whole-image SHA-1 of the Redump entry decides. `torecomp-disc identify` reads them.
+[[release]]
+id = "slps-25400"
+platform = "ps2"
+region = "Japan (NTSC-J)"
+title = "Tales of Symphonia (Japan, PlayStation 2)"
+status = "unsupported"   # dump verified and readable; no recompiler for the R5900 yet (docs/ps2.md)
+tested = false
+
+[[release.disc]]
+game_id = "SLPS"
+disc = 0
+version = 0
+size = 4255907840
+title = "Tales of Symphonia (Japan)"
+serial = "SLPS-25400"
+sha1 = "dfc850c2e8a1563e15debf6eb58f79224886e67b"
