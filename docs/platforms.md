@@ -36,15 +36,9 @@ On `SLPS_254.00`: 4 869 functions (1 entry, 3 424 by call, 116 by code pointer, 
 
 ## PlayStation 2: state of the run-time (`ps2recomp/`, Japanese release)
 
-Done and observed on `SLPS_254.00` with the Japanese disc: the executable and the three code overlays the game loads at run time (`R_RD_OV_BTL/M1/SFD.BIN` in `TOSROOT.CVM`) translate and compile; the game restarts the IOP, mounts its nine `.CVM` archives, runs its own IOP modules (`Sound_Device_Library`, `NU_SOUND`, `CRI_ADX_Driver`) on an emulated R3000A, draws the Namco logo, the first-start option menus (memory card notice, skit titles, battle mode, vibration) with textured 3D models, takes controller input and plays the opening movie's narration text. `ps2-gen - OUT --iso DISC --config config/SLPS_254.00.cfg` extracts the executable and the overlays from the disc by itself.
+Observed on the Japanese disc with scripted input: Namco logo, memory card notice, option menus, the opening movie with its sound, the title screen, New Game, the Iselia classroom, walking in the village, a first battle (Lloyd, Colette and Genis against a zombie and a ghost) and a save to the virtual memory card followed by a load after a full restart. The executable and the three code overlays (`R_RD_OV_BTL/M1/SFD.BIN` in `TOSROOT.CVM`) are translated ahead of time from the player's disc with `ps2-gen - OUT --iso DISC --config config/SLPS_254.00.cfg`.
 
-Not working yet:
-- **Movies.** The IPU decodes MPEG-2 macroblocks in unit tests, but the game's movie player (CRI Sofdec) never reads the movie file nor feeds the IPU: the narration text runs over a black picture and the game does not go on after the opening.
-- **Sound.** The SPU2 and `libsd` run (a transfer through `sceSdVoiceTrans` reaches SPU RAM) but no voice is keyed in the first minutes of the game, so nothing has been heard.
-- **Speed.** 10 to 17 frames per second on a 16-core machine in the heaviest screens (full-screen blended blits each frame); the GS rasterizer runs on several threads but is the limit.
-- Memory card saves, the other releases (US and PAL have other overlays and need their own config), SPU2 and GS accuracy, Windows (the code builds with MSVC in CI; the game itself has only been run on Linux).
-
-Next, in order: find why the movie player does not start streaming (the first `ps2recomp` target), then the sound commands of `NU_SOUND`, then speed, then memory cards.
+Limits: the opening movie shows block artefacts that are not explained; the game runs well below full speed in heavy scenes; US and PAL releases have other overlays and are not configured (no disc to test); the game has only been run on Linux (the code builds with MSVC in CI); the player has not confirmed any of this yet.
 
 ## PS3 Chronicles: findings on the data (USA disc)
 
@@ -52,3 +46,15 @@ Next, in order: find why the movie player does not start streaming (the first `p
 - `.AWB` is CRI AFS2 (read by `torecomp-pack`): `BGM.AWB` has 112 entries, aligned to 32 bytes, whose payloads start `80 00 .. 03 12 04` (ADX audio). Entry sizes add up to the file size.
 - `TLFILE.TLDAT` is a pack of files indexed by `FILEHEADER.TOFHDB` (read by `torecomp-pack list-tldat|extract-tldat|check-tldat`). The index is big endian with 32-bit offsets on PS3 (the reader also accepts 64-bit and little-endian layouts, which other Tales of games use): a header of offsets and counts, a table of name hashes, then 40-byte entries (size, stored size, offset, name hash, extension). Files have a hash instead of a name. A stored file is raw; a smaller one is a `TLZC` container: 64 KiB blocks, each a raw LZMA stream (the 5 property bytes `5d 00 00 01 00` sit once in the header), with a `u16` size table in front; a size of 0 marks a stored block. `check-tldat` decodes every file of `SYMPHONIA/ARCHIVE/R01` (USA, 84 198 files, 2.4 GB) and of `R02` (1 755 files), and every decoded size equals the index. The commonest types in `R01` are `TOANMB` (27 329), `TOTEXP_P`/`TOTEXB_D` (texture pairs), `TOMDLP_P`/`TOMDLB_D` (model pairs), `PAC`, `MXD` and `BIN`; the file formats themselves are not decoded.
 - Not done: a UDF reader (the image is read with existing tools such as 7-Zip), USM demuxing.
+
+## PlayStation 3 Chronicles: state (`ps3recomp/`, USA disc)
+
+Front end: `ps3-gen` translates the plain `EBOOT.elf` and the ten game PRX (27 452 functions, 2.3 million instructions); the PPC64/AltiVec translation was compared with Unicorn over about 1.1 million random cases with no mismatch. Run-time: lv2 kernel, cell library HLE, an RSX emulator (OpenGL) and an SPU interpreter with a SPURS kernel and job queues. Observed: the game boots its modules, runs the Edge LZMA and CRIWARE jobs on the SPU interpreter, draws the CRIWARE logo and the Chronicles title screen, and with scripted input starts Symphonia and plays the opening movie.
+
+Not done or not verified: playing past the movie, a battle, saves, speed, Windows runs (CI builds both), the other regions.
+
+## Nintendo Switch Remastered: state (`nxrecomp/`, USA base title)
+
+Front end: `nx-gen` translates `rtld`, `main` and `sdk` (66 000 functions); the A64 translation was compared with Unicorn over 41 000 cases and the decoder with Capstone over all 2.8 million instruction words, no mismatch. Run-time: Horizon kernel (SVC, threads, IPC) and about twenty services, with NVN implemented by the run-time on OpenGL and the game's Maxwell shaders translated to GLSL (all 408 compile). Observed: the opening movie, title screen, EULA, main menu, New Game and the Iselia classroom with scripted input.
+
+Not done or not verified: missing faces and walls in the classroom, a battle, game saves, speed (about 28 fps in cutscenes), Windows runs (CI builds both), Asia and Japan releases.
