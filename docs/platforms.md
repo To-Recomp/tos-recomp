@@ -57,4 +57,6 @@ Not done or not verified: playing past the movie, a battle, saves, speed, Window
 
 Front end: `nx-gen` translates `rtld`, `main` and `sdk` (66 000 functions); the A64 translation was compared with Unicorn over 41 000 cases and the decoder with Capstone over all 2.8 million instruction words, no mismatch. Run-time: Horizon kernel (SVC, threads, IPC) and about twenty services, with NVN implemented by the run-time on OpenGL and the game's Maxwell shaders translated to GLSL (all 408 compile). Observed: the opening movie, title screen, EULA, main menu, New Game and the Iselia classroom with scripted input.
 
-Not done or not verified: missing faces and walls in the classroom, a battle, game saves, speed (about 28 fps in cutscenes), Windows runs (CI builds both), Asia and Japan releases.
+Verified with scripted input (accelerated clock, no pokes): New Game, the Iselia school and village, two battles (a zombie and a ghost, with experience and gald screen), a save at the Memory Circle (slot 1 shown with party levels and play time), quit, relaunch, Load Game, and resume at the circle. Save files land in the `--save` directory (`TOSSaveData0.dat`, 10 240 bytes).
+
+Not done or not verified: the EULA button labels are garbled, a black speck near a character's hair, speed (about 28 game frames per second in the classroom; battle and field not measured), Windows runs (CI builds both), Asia and Japan releases, a real controller.
