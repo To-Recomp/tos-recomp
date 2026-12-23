@@ -51,7 +51,9 @@ Limits: the opening movie shows block artefacts that are not explained; the game
 
 Front end: `ps3-gen` translates the plain `EBOOT.elf` and the ten game PRX (27 452 functions, 2.3 million instructions); the PPC64/AltiVec translation was compared with Unicorn over about 1.1 million random cases with no mismatch. Run-time: lv2 kernel, cell library HLE, an RSX emulator (OpenGL) and an SPU interpreter with a SPURS kernel and job queues. Observed: the game boots its modules, runs the Edge LZMA and CRIWARE jobs on the SPU interpreter, draws the CRIWARE logo and the Chronicles title screen, and with scripted input starts Symphonia and plays the opening movie.
 
-Not done or not verified: playing past the movie, a battle, saves, speed, Windows runs (CI builds both), the other regions.
+Verified with scripted input (accelerated clock, no pokes): New Game, the Iselia school and village, two battles won, a save at the Memory Circle (`cellSaveData`, directory `NPEB01389_000`), quit, relaunch and Continue back on the circle; the field outside the village shows battles against a wolf and a bird.
+
+Not done or not verified: speed (30 frames per second in the school scene, other scenes not measured), black triangular holes in some 3D views and on the title background, the save file contents against a console, Windows runs (CI builds both), the other regions, a real controller.
 
 ## Nintendo Switch Remastered: state (`nxrecomp/`, USA base title)
 
