@@ -4,12 +4,8 @@ name: Prepare
 # platforms the release covers. The Windows job builds with MSVC and links the disc codecs statically,
 # the same way the release does.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    paths:
-      - ".github/workflows/prepare.yml"
-      - "prepare/**"
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
