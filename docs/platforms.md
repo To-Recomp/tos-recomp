@@ -1,16 +1,16 @@
 # Platforms other than GameCube
 
-Only GameCube is recompiled today (`dumps.toml`, seven releases: GQSE, GQSF, GQSD, GQSI, GQSP, GQSS, GTOJ). Every other platform needs a new recompiler and runtime; none of it exists yet.
+GameCube is the only platform with a release (`dumps.toml`, seven releases: GQSE, GQSF, GQSD, GQSI, GQSP, GQSS, GTOJ). PlayStation 2, PlayStation 3 and Switch Remastered run on their own recompilers and run-times (`ps2recomp`, `ps3recomp`, `nxrecomp`) and play the first hours with scripted input, but have no release yet; the sequel on Wii is tracked in `tosdnw-recomp`. Windows (Steam), PlayStation 4 and Xbox One are not started.
 
 ## Releases of the game and what each needs
 
 | Platform | Releases | Input the player provides | Engine needed |
 | --- | --- | --- | --- |
-| PlayStation 2 | Japan `SLPS-25400` (the only one) | the disc image (ISO 9660), read by `torecomp-disc` | new: R5900, VU0/VU1, GS, IOP |
-| PlayStation 3, Symphonia Chronicles | USA, Europe, Europe with Graces f, Japan (Unisonant Pack) | decrypted ISO or `PS3_GAME` folder | new: Cell PPU and SPU, RSX |
+| PlayStation 2 | Japan `SLPS-25400` (the only one) | the disc image (ISO 9660), read by `torecomp-disc` | `ps2recomp`: R5900, VU0/VU1, GS, IOP (in progress) |
+| PlayStation 3, Symphonia Chronicles | USA, Europe, Europe with Graces f, Japan (Unisonant Pack) | decrypted ISO or `PS3_GAME` folder | `ps3recomp`: Cell PPU and SPU, RSX (in progress) |
 | PlayStation 3, Dawn of the New World HD | USA, Europe | decrypted game folder | as above |
-| Switch, Remastered | USA, Japan, Asia (Europe shares the US build) [INFERENCE] | extracted `exefs`/`romfs` | new: AArch64, NVN |
-| Wii, Dawn of the New World (the sequel) | USA, Europe, Japan rev 0 and 1 | disc image (`common` reads GameCube only) | gcrecomp plus Wii (IOS, WPAD) |
+| Switch, Remastered | USA, Japan, Asia (Europe shares the US build) [INFERENCE] | extracted `exefs`/`romfs` | `nxrecomp`: AArch64, NVN (in progress) |
+| Wii, Dawn of the New World (the sequel) | USA, Europe, Japan rev 0 and 1 | disc image (RVZ, WIA, ISO) | `gcrecomp` (branch `wii-mem2`: MEM2, IOS, WPAD); tracked in `tosdnw-recomp` |
 | Windows (Steam), PlayStation 4, Xbox One | Remaster and HD ports | not started | native x86-64 / AArch64 |
 
 GameCube: USA, Japan, Germany, France, Italy, United Kingdom, Spain, two discs each. The catalog entry only names France, Japan and USA; the other four regions are in `dumps.toml` but not in the catalog.
@@ -38,7 +38,9 @@ On `SLPS_254.00`: 4 869 functions (1 entry, 3 424 by call, 116 by code pointer, 
 
 Observed on the Japanese disc with scripted input: Namco logo, memory card notice, option menus, the opening movie with its sound, the title screen, New Game, the Iselia classroom, walking in the village, a first battle (Lloyd, Colette and Genis against a zombie and a ghost) and a save to the virtual memory card followed by a load after a full restart. The executable and the three code overlays (`R_RD_OV_BTL/M1/SFD.BIN` in `TOSROOT.CVM`) are translated ahead of time from the player's disc with `ps2-gen - OUT --iso DISC --config config/SLPS_254.00.cfg`.
 
-Limits: the opening movie shows block artefacts that are not explained; the game runs well below full speed in heavy scenes; US and PAL releases have other overlays and are not configured (no disc to test); the game has only been run on Linux (the code builds with MSVC in CI); the player has not confirmed any of this yet.
+Speed work since then (`ps2recomp` M17 and M18): textures made on the GPU, the presenting window, VU1 on a thread of its own, one condition variable per EE thread.
+
+Limits: the opening movie shows block artefacts that are not explained; the game still runs below full speed in heavy scenes (10 to 17 frames per second were measured before the speed work; not re-measured); US and PAL releases have other overlays and are not configured (no disc to test); the game has only been run on Linux (the code builds with MSVC in CI); the player has not confirmed any of this yet.
 
 ## PS3 Chronicles: findings on the data (USA disc)
 
@@ -53,7 +55,7 @@ Front end: `ps3-gen` translates the plain `EBOOT.elf` and the ten game PRX (27 4
 
 Verified with scripted input (accelerated clock, no pokes): New Game, the Iselia school and village, two battles won, a save at the Memory Circle (`cellSaveData`, directory `NPEB01389_000`), quit, relaunch and Continue back on the circle; the field outside the village shows battles against a wolf and a bird.
 
-Not done or not verified: speed (30 frames per second in the school scene, other scenes not measured), black triangular holes in some 3D views and on the title background, the save file contents against a console, Windows runs (CI builds both), the other regions, a real controller.
+Not done or not verified: speed (30 frames per second in the school scene, other scenes not measured), black triangular holes in some 3D views and on the title background, the save file contents against a console, the other regions, a real controller. Windows: the two routes that start from a save (load, battle, save, reload) were run on the Windows machine, headless, and the save it wrote loads on Linux (`ps3recomp/docs/WINDOWS.md`); not checked there: the Memory Circle save, a long session, the audio device, the SDL window on a logged-in desktop.
 
 ## Nintendo Switch Remastered: state (`nxrecomp/`, USA base title)
 
@@ -61,4 +63,8 @@ Front end: `nx-gen` translates `rtld`, `main` and `sdk` (66 000 functions); the 
 
 Verified with scripted input (accelerated clock, no pokes): New Game, the Iselia school and village, two battles (a zombie and a ghost, with experience and gald screen), a save at the Memory Circle (slot 1 shown with party levels and play time), quit, relaunch, Load Game, and resume at the circle. Save files land in the `--save` directory (`TOSSaveData0.dat`, 10 240 bytes).
 
-Not done or not verified: the EULA button labels are garbled, a black speck near a character's hair, speed (about 28 game frames per second in the classroom; battle and field not measured), Windows runs (CI builds both), Asia and Japan releases, a real controller.
+Not done or not verified: the EULA button labels are garbled, a black speck near a character's hair, speed (about 28 game frames per second in the classroom; battle and field not measured), Asia and Japan releases, a real controller. Windows (i7-6700K, GTX 980): the same routes run headless at the game's 30 frames per second in real time (movie, classroom, battle); above 1.5x the Windows machine is CPU-bound. A leak of the NVN object registry (every `nvnBuffer` kept, about 0.4 MB per frame on both systems) was found and fixed, and the VP9 movies decode on NVDEC (`nxrecomp/docs/WINDOWS.md`).
+
+## Wii, Dawn of the New World: state (`tosdnw-recomp/`, USA, Europe, Japan rev 0 and 1)
+
+The executable is recompiled to C++ (8 468 functions) and links against `gcrecomp` (branch `wii-mem2`: MEM2, IPC, an IOS). It boots through OS, IOS, disc and heap initialisation, draws the first screen, and every release (USA, Europe, Japan rev 0 and 1) reaches the title screen. The Wii AX microcode is emulated (tones checked in a WAV dump, not by ear) and the host pad drives the Wii Remote reads. On Windows the first fight and the second one (Marta) were driven by script on the four releases; the first fight on Linux and Windows is in `tosdnw-recomp/docs/platforms.md`. Not verified: listening, a gamepad, the world map, saves, anything past the first chapter's fights.
