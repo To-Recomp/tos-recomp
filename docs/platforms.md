@@ -34,15 +34,11 @@ No repository of the collection contains decryption code or keys (`AGENTS.md`). 
 
 On `SLPS_254.00`: 4 869 functions (1 entry, 3 424 by call, 116 by code pointer, 708 by data pointer, 620 by sweep), 458 163 instructions reached, 144 jump tables resolved, 5 `jr` unresolved, 858 `jalr`, no invalid word reached. The code occupies `0x100000` to about `0x2d0800`; the rest of the file is data. A comparison with LLVM's MIPS III disassembler over the whole file agrees on every instruction both decode (aliases aside). Not checked against a reference: MMI, FPU and COP2 operand details. `ps2-analyze sdk` identifies 259 SDK functions, 201 of them named: 157 of the 161 libkernel syscall wrappers by number (the other four have no ps2sdk name); `sceSifBindRpc` (13 call sites pass a `0x8000xxxx` server id in `a1` and 0 in `a2`) and `sceSifCallRpc` (67 call sites pass the address of a client bound that way in `a0` and a small number in `a1`); `sceGsSyncPath`, `sceGsSetDefLoadImage`, five `sceMtap*` and `sceCdChgSys` by strings that name them; and, by the command sent, 10 `scePad*` (the command constant libpad builds in the buffer), 14 `sceMc*` (`mcserv` RPC number) and 11 `sceCd*` (`cdvdman` S/N-command number), each only when no other function sends the same command and ps2sdk has one function for it. 58 more are tagged with their library only (stdio, sif, pad, mc, cdvd, libc, fileio, iopheap, loadfile). A function that binds an SDK server or sends a command to a bound client belongs to that server's library; the constants are propagated through branches and loops (`ps2-analyze sdk` prints the reason per function). Not named: `libgraph`, stdio, `loadfile`, `iopheap`, the pad calls that send no command constant (`scePadInfoAct`, `scePadInfoMode`, `scePadRead`) and the memory-card calls that share a command (`sceMcMkdir`/`sceMcOpen`, `sceMcSetFileInfo`/`sceMcRename`).
 
-## PlayStation 2: what is left, in order
+## PlayStation 2: state of the run-time (`ps2recomp/`, Japanese release)
 
-1. Names for the rest of the SDK functions (`libgraph`, stdio, the DMA and VU0 libraries, `loadfile`, `iopheap`). They have no RPC command to send; their evidence is code shape, which needs a reference binary of the same SDK release.
-2. Recompiler output and runtime: EE memory map, TLB-less address translation, syscalls, threads, interrupts, DMA channels.
-3. IOP side: HLE of the SIF RPC services the game binds (CD, pad, mc, sound), reading the files from the extracted CVM tree.
-4. VU1 microprograms (interpret or translate) and VIF1 unpacking, then a GS renderer on the host GPU.
-5. SPU2 audio, movies (`TOSMOV.CVM`, 1.1 GB), saves as memory card images.
+Observed on the Japanese disc with scripted input: Namco logo, memory card notice, option menus, the opening movie with its sound, the title screen, New Game, the Iselia classroom, walking in the village, a first battle (Lloyd, Colette and Genis against a zombie and a ghost) and a save to the virtual memory card followed by a load after a full restart. The executable and the three code overlays (`R_RD_OV_BTL/M1/SFD.BIN` in `TOSROOT.CVM`) are translated ahead of time from the player's disc with `ps2-gen - OUT --iso DISC --config config/SLPS_254.00.cfg`.
 
-Each of these is a project of its own; a verdict is green only when the game state was observed (the rule of `recomp/AGENTS.md`).
+Limits: the opening movie shows block artefacts that are not explained; the game runs well below full speed in heavy scenes; US and PAL releases have other overlays and are not configured (no disc to test); the game has only been run on Linux (the code builds with MSVC in CI); the player has not confirmed any of this yet.
 
 ## PS3 Chronicles: findings on the data (USA disc)
 
@@ -50,3 +46,19 @@ Each of these is a project of its own; a verdict is green only when the game sta
 - `.AWB` is CRI AFS2 (read by `torecomp-pack`): `BGM.AWB` has 112 entries, aligned to 32 bytes, whose payloads start `80 00 .. 03 12 04` (ADX audio). Entry sizes add up to the file size.
 - `TLFILE.TLDAT` is a pack of files indexed by `FILEHEADER.TOFHDB` (read by `torecomp-pack list-tldat|extract-tldat|check-tldat`). The index is big endian with 32-bit offsets on PS3 (the reader also accepts 64-bit and little-endian layouts, which other Tales of games use): a header of offsets and counts, a table of name hashes, then 40-byte entries (size, stored size, offset, name hash, extension). Files have a hash instead of a name. A stored file is raw; a smaller one is a `TLZC` container: 64 KiB blocks, each a raw LZMA stream (the 5 property bytes `5d 00 00 01 00` sit once in the header), with a `u16` size table in front; a size of 0 marks a stored block. `check-tldat` decodes every file of `SYMPHONIA/ARCHIVE/R01` (USA, 84 198 files, 2.4 GB) and of `R02` (1 755 files), and every decoded size equals the index. The commonest types in `R01` are `TOANMB` (27 329), `TOTEXP_P`/`TOTEXB_D` (texture pairs), `TOMDLP_P`/`TOMDLB_D` (model pairs), `PAC`, `MXD` and `BIN`; the file formats themselves are not decoded.
 - Not done: a UDF reader (the image is read with existing tools such as 7-Zip), USM demuxing.
+
+## PlayStation 3 Chronicles: state (`ps3recomp/`, USA disc)
+
+Front end: `ps3-gen` translates the plain `EBOOT.elf` and the ten game PRX (27 452 functions, 2.3 million instructions); the PPC64/AltiVec translation was compared with Unicorn over about 1.1 million random cases with no mismatch. Run-time: lv2 kernel, cell library HLE, an RSX emulator (OpenGL) and an SPU interpreter with a SPURS kernel and job queues. Observed: the game boots its modules, runs the Edge LZMA and CRIWARE jobs on the SPU interpreter, draws the CRIWARE logo and the Chronicles title screen, and with scripted input starts Symphonia and plays the opening movie.
+
+Verified with scripted input (accelerated clock, no pokes): New Game, the Iselia school and village, two battles won, a save at the Memory Circle (`cellSaveData`, directory `NPEB01389_000`), quit, relaunch and Continue back on the circle; the field outside the village shows battles against a wolf and a bird.
+
+Not done or not verified: speed (30 frames per second in the school scene, other scenes not measured), black triangular holes in some 3D views and on the title background, the save file contents against a console, Windows runs (CI builds both), the other regions, a real controller.
+
+## Nintendo Switch Remastered: state (`nxrecomp/`, USA base title)
+
+Front end: `nx-gen` translates `rtld`, `main` and `sdk` (66 000 functions); the A64 translation was compared with Unicorn over 41 000 cases and the decoder with Capstone over all 2.8 million instruction words, no mismatch. Run-time: Horizon kernel (SVC, threads, IPC) and about twenty services, with NVN implemented by the run-time on OpenGL and the game's Maxwell shaders translated to GLSL (all 408 compile). Observed: the opening movie, title screen, EULA, main menu, New Game and the Iselia classroom with scripted input.
+
+Verified with scripted input (accelerated clock, no pokes): New Game, the Iselia school and village, two battles (a zombie and a ghost, with experience and gald screen), a save at the Memory Circle (slot 1 shown with party levels and play time), quit, relaunch, Load Game, and resume at the circle. Save files land in the `--save` directory (`TOSSaveData0.dat`, 10 240 bytes).
+
+Not done or not verified: the EULA button labels are garbled, a black speck near a character's hair, speed (about 28 game frames per second in the classroom; battle and field not measured), Windows runs (CI builds both), Asia and Japan releases, a real controller.
