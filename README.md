@@ -4,7 +4,7 @@ to-recomp/tos-recomp
 
 Static recompilation of Tales of Symphonia (GameCube, 2003), the pilot project. Reference dump: PAL French, game ID `GQSF` (two discs). Other regions and platforms are tracked in `dumps.toml` once it exists. The game is prepared once from your own dump, then runs without it.
 
-Status: M0, repository skeleton only.
+Status: **alpha** on GameCube. The seven releases in `dumps.toml` (France, USA, Japan, Germany, Italy, United Kingdom, Spain; two discs each) are built by `tos-prepare` from the player's own discs. The French reference boots and plays through the first battles (`docs/m2-findings.md`); the other regions are driven by script (new game, save load, disc change) and nobody has played them yet. Releases are pre-releases (`v0.1.0-rc.N`, `docs/RELEASING.md`) for Linux and Windows. Cheats (Gald, HP, TP) and the launcher's settings manifest are built in. Other platforms (PlayStation 2, PlayStation 3, Switch) are under way in `ps2recomp`, `ps3recomp` and `nxrecomp`; see `docs/platforms.md`.
 
 ## Platforms
 
