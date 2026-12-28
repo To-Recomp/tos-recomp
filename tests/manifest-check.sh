@@ -19,9 +19,9 @@ while [ $# -gt 0 ]; do
 done
 PYTHON="${PYTHON:-python3}"
 
-"$overlay/tools/manifest-check.sh" --bindings "$overlay/packaging/bindings-gamecube.json" "$here/packaging/recomplauncher.json" "$here/packaging/recomplauncher.windows.json"
+"$overlay/tools/manifest-check.sh" --bindings "$overlay/packaging/bindings-gamecube.json" --fragment "$overlay/packaging/features-manifest.json" "$here/packaging/recomplauncher.json" "$here/packaging/recomplauncher.windows.json"
 
-"$PYTHON" - "$overlay/packaging/settings-manifest.json" "$overlay/packaging/bindings-gamecube.json" "$here/packaging/recomplauncher.json" "$here/packaging/recomplauncher.windows.json" <<'PY'
+"$PYTHON" - "$overlay/packaging/settings-manifest.json" "$overlay/packaging/bindings-gamecube.json" "$overlay/packaging/features-manifest.json" "$here/packaging/recomplauncher.json" "$here/packaging/recomplauncher.windows.json" <<'PY'
 import json, re, sys
 
 TABS = {"Display", "Graphics", "Audio", "Controls", "Saves", "Game"}
@@ -29,11 +29,12 @@ NAMED = {"Space", "Return", "Escape", "Tab", "Backspace", "Shift", "Ctrl", "Alt"
          "Mouse Left", "Mouse Right", "Mouse Middle", "Mouse 4", "Mouse 5", "Wheel Up", "Wheel Down", "Insert",
          "Delete", "Home", "End", "Page Up", "Page Down", "Caps Lock"}
 PAD = {"A", "B", "X", "Y", "Cross", "Circle", "Square", "Triangle", "LB", "RB", "LT", "RT", "Start", "Back",
-       "Left Stick", "Right Stick", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "L3", "R3"}
+       "Left Stick", "Right Stick", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "L3", "R3", "Guide",
+       "Left Stick Up", "Left Stick Down", "Left Stick Left", "Left Stick Right",
+       "Right Stick Up", "Right Stick Down", "Right Stick Left", "Right Stick Right"}
 CONTROLS = ("keyboard", "gamepad")
 KEYS = ["a", "b", "x", "y", "start", "z", "l", "r", "dpad_up", "dpad_down", "dpad_left", "dpad_right",
         "stick_up", "stick_down", "stick_left", "stick_right", "cstick_up", "cstick_down", "cstick_left", "cstick_right"]
-BUTTONS = KEYS[:12]
 failures = []
 
 
@@ -128,11 +129,12 @@ def check(path, m):
 
 canon = json.load(open(sys.argv[1], encoding="utf-8"))
 canon["settings"] = canon["settings"] + json.load(open(sys.argv[2], encoding="utf-8"))["settings"]
+canon["settings"] = canon["settings"] + json.load(open(sys.argv[3], encoding="utf-8"))["settings"]  # the features fragment
 check("canonical block", canon)
 
-# The fragments must cover exactly the keys the game reads (gcrecomp docs/SETTINGS.md).
+# The fragments must cover exactly the keys the game reads (gcrecomp docs/SETTINGS.md and docs/FEATURES.md).
 by_id = {s["id"]: s for s in canon["settings"]}
-for sid, ctl, keys in (("keyboard", "keyboard", KEYS), ("gamepad", "gamepad", BUTTONS)):
+for sid, ctl, keys in (("keyboard", "keyboard", KEYS), ("gamepad", "gamepad", KEYS)):
     got = [a["key"] for a in by_id[sid]["bindings"]["actions"]]
     if got != ["%s/%s" % (ctl, k) for k in keys]:
         bad("canonical block", "%s actions differ from the control keys" % sid)
@@ -140,7 +142,7 @@ for sid, ctl, keys in (("keyboard", "keyboard", KEYS), ("gamepad", "gamepad", BU
         bad("canonical block", "gamepad actions must have pad: true")
 
 canon_ids = {s["id"] for s in canon["settings"]}
-for path in sys.argv[3:]:
+for path in sys.argv[4:]:
     m = json.load(open(path, encoding="utf-8"))
     check(path, m)
     first = [s["id"] for s in m["settings"][:len(canon_ids)]]

@@ -1,36 +1,25 @@
 name: Release
 
 # Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, published as a pre-release) builds the archives the To-Recomp launcher
-# installs (Linux .tar.gz and Windows .zip) and publishes both in one release. A pull request that touches the
-# packaging builds them without publishing.
+# installs (Linux .tar.gz and Windows .zip) and publishes both in one release..
+# The unit tests of prepare.yml (Linux and Windows) run first: nothing is published if they fail.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-  # The caches below are only readable from the default branch (or the same ref): a tag build gets them from a run on main.
-  # A scheduled run keeps them from being evicted (GitHub drops a cache not used for 7 days).
-  schedule:
-    - cron: "23 4 * * 1,4"
-  pull_request:
-    paths:
-      - ".github/workflows/release.yml"
-      - "packaging/**"
-      - "scripts/package-release.sh"
-      - "scripts/make-toolkit.sh"
-      - "scripts/fetch-zig.sh"
-      - "scripts/trim-zig.sh"
-      - "prepare/**"
-      - "tests/**"
 
 permissions:
   contents: read
 
-# A newer push to a pull request replaces its running build; a tag build is never cancelled.
+# A tag build is never cancelled.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/prepare.yml
+
   linux:
     runs-on: ubuntu-22.04
     steps:
@@ -359,7 +348,7 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: assets
+    needs: [assets, tests]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

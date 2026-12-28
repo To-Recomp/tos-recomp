@@ -108,7 +108,7 @@ cp "$imgui_license" "$out/licenses/ImGui-LICENSE.txt"
 json_license="$build/_deps/nlohmann_json-src/LICENSE.MIT"
 [ -f "$json_license" ] || { echo "no nlohmann/json licence at $json_license" >&2; exit 1; }
 cp "$json_license" "$out/licenses/nlohmann-json-LICENSE.txt"
-# The overlay's font (Cabin, SIL OFL 1.1) is compiled into libtorecomp_overlay.a: ship its licence too.
+# The overlay's font (Source Sans 3, SIL OFL 1.1) is compiled into libtorecomp_overlay.a: ship its licence too.
 [ -f "$overlay/src/ui/assets/OFL.txt" ] || { echo "missing $overlay/src/ui/assets/OFL.txt" >&2; exit 1; }
 cp "$overlay/src/ui/assets/OFL.txt" "$out/licenses/OverlayFont-OFL.txt"
 cp "$overlay/LICENSE" "$out/licenses/overlay-LICENSE.txt"
@@ -126,7 +126,9 @@ if [ "$with_zig" = 1 ]; then
   done
 fi
 cp -r "$gcrecomp/include/gcrecomp" "$out/include/"
-cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$here/src/lzx.cpp" "$here/src/lzx.hpp" "$here/src/lzx_hle.cpp" "$here/src/lzx_hle.hpp" "$out/src/"
+cp "$here/src/game_main.cpp" "$here/src/boot.hpp" "$here/src/lzx.cpp" "$here/src/lzx.hpp" "$here/src/lzx_hle.cpp" "$here/src/lzx_hle.hpp" "$here/src/builtin_cheats.hpp" "$out/src/"
+# The cheats that come with the game, compiled in like the tos_game target does (game_main.cpp includes builtin_cheats.hpp).
+cmake -DCHEATS_DIR="$(native "$here/cheats")" -DOUT="$(native "$out/src/builtin_cheats.cpp")" -P "$(native "$here/scripts/gen-builtin-cheats.cmake")"
 cp "$here/dumps.toml" "$out/dumps.toml"
 # Every release the repository has symbols for: <ID>.csv, <ID>.manual.csv, <ID>.extra_funcs.txt, <ID>.rels.txt, <ID>.patches.txt when there is one (names and
 # addresses, no game data). tos-prepare picks the files of the release it identifies from the discs.
@@ -164,7 +166,7 @@ tk = {
     "symbols": {"dir": "symbols"},
     "build": {
         "include": ["include"],
-        "sources": ["src/game_main.cpp", "src/lzx.cpp", "src/lzx_hle.cpp"],
+        "sources": ["src/game_main.cpp", "src/lzx.cpp", "src/lzx_hle.cpp", "src/builtin_cheats.cpp"],
         "std": "gnu++20",
         # Zig's clang writes debug information unless told not to: -g0 makes the objects of the real game 6 times
         # smaller (15.7 MB instead of 94 MB for the biggest file) and the compiler 45% leaner (1.4 GB instead of 2.6 GB).
