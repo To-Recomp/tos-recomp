@@ -97,9 +97,9 @@ PY
   else
     errors=1; late=n/a; last="no log fetched"
   fi
-  shotn=$(ls "$raw"/*.ppm 2>/dev/null | wc -l)
+  shotn=$(ls "$raw"/*.ppm 2>/dev/null | wc -l || true)   # no picture at all: an INCOMPLETE case, not the end of the script
   local fps; fps=$(awk -v l="$label" '$1 ~ l"$" {print $6 "/" $7 "/" $8}' "$work/session-$name.log" | head -n1); fps="${fps:-n/a}"  # median / p10 / min images per second
-  markers=$(ls "$raw"/*.ppm 2>/dev/null | xargs -r -n1 basename | sed 's/\.ppm$//' | grep -v '^frame' | tr '\n' ' ')
+  markers=$(ls "$raw"/*.ppm 2>/dev/null | xargs -r -n1 basename | sed 's/\.ppm$//' | grep -v '^frame' | tr '\n' ' ' || true)
   for p in "$raw"/*.ppm; do [ -f "$p" ] && magick "$p" -resize 50% "$shots/$(basename "${p%.ppm}").png"; done
   local same; same=$(unchanged "$raw" "$script_file")
   rm -rf "$raw"

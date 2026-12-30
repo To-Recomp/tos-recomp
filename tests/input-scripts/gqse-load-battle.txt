@@ -18,7 +18,8 @@ press A                                           # Yes
 wait-file top2field timeout=120                   # the field module (US_r_Top2field.rel) is opened
 wait 600
 shot field-start
-stick-until-file BTL/BTLlloyd.cab down left down right every=300 timeout=240   # walk in a square until a battle starts
+# A monster stands ahead and to the left of where the save puts Lloyd: walk at it (a square that starts backwards ends against the coast cliff, no battle)
+stick-until-file BTL/BTLlloyd.cab up+left up left up+right down+left every=120 timeout=240
 shot battle-start
 wait 400
 shot battle-hud

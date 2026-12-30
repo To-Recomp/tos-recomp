@@ -20,9 +20,10 @@
 #   --no-start    only send; do not start the game
 #
 # The game starts through a one-shot scheduled task (packaging/windows/start-in-session.ps1) that runs in the logged-in user's session (an SSH session has no desktop,
-# so a program started from it would have no window). The user must be logged in on the Windows machine. The logs of the run
-# are fetched afterwards with scripts/fetch-windows-logs.sh. The pack holds the disc files and the generated game: it is for the
-# owner of the discs, on his own machines; never commit it or put it in a release.
+# so a program started from it would have no window). When nobody is signed in it goes through top-recomp's tools/win_console.ps1 (TOP_RECOMP_DIR,
+# default ../top-recomp; sent along) on the sign-in screen's desktop, and this script then returns when the game has ended; without that file a
+# signed-in user is needed. The logs of the run are fetched afterwards with scripts/fetch-windows-logs.sh. The pack holds the disc files and the
+# generated game: it is for the owner of the discs, on his own machines; never commit it or put it in a release.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -54,7 +55,9 @@ case "$dest" in [A-Za-z]:*|/*) echo "--dest is relative to the Windows home, not
 if [ "$send" = 1 ]; then
   nice -n 19 ssh "$host" "New-Item -ItemType Directory -Force '$dest/bin','$dest/game' | Out-Null"
   nice -n 19 rsync -az --partial "$pack/bin/tos_game.exe" "$host:$dest/bin/"
-  nice -n 19 rsync -az "$pack/recomplauncher.json" "$here"/packaging/windows/*.ps1 "$host:$dest/"
+  console="${TOP_RECOMP_DIR:-$here/../top-recomp}/tools/win_console.ps1"
+  [ -f "$console" ] || console=
+  nice -n 19 rsync -az "$pack/recomplauncher.json" "$here"/packaging/windows/*.ps1 ${console:+"$console"} "$host:$dest/"
   nice -n 19 rsync -a --partial --info=stats1 "$disc/sys" "$disc/files" "$disc/manifest.tsv" "$disc/paths.tsv" "$host:$dest/game/"
   echo "[deploy] sent to $host:$dest"
 fi
@@ -63,10 +66,25 @@ fi
 # start-in-session.ps1 registers a one-shot task that runs run-test.ps1 as the logged-in user, in that user's session.
 extra=""; [ -z "$options" ] || extra=" -Options '$options'"
 [ "$sample" = 1 ] || extra="$extra -NoSample"
+input=
 if [ -n "$script" ]; then
   [ -f "$script" ] || { echo "no script $script" >&2; exit 2; }
   nice -n 19 rsync -az "$script" "$host:$dest/"
-  extra="$extra -InputScript '$(basename "$script")'"
+  input="$(basename "$script")"
+  extra="$extra -InputScript '$input'"
 fi
-ssh "$host" "powershell -NoProfile -ExecutionPolicy Bypass -File '$dest/start-in-session.ps1' -Label $label$extra -Vsync $vsync -Minutes $minutes"
-echo "[deploy] started on $host; when the session is over: scripts/fetch-windows-logs.sh --host $host --dest $dest"
+# Is somebody signed in at the console? (the test win_console.ps1 makes itself)
+signed="$(ssh "$host" "@(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object { \$_.SessionId -ne 0 }).Count" | tr -d '\r')"
+if [ "$signed" = 0 ]; then
+  ssh "$host" "Test-Path '$dest/win_console.ps1'" | grep -q True || { echo "nobody is signed in on $host and $dest/win_console.ps1 is missing (send with TOP_RECOMP_DIR set)" >&2; exit 1; }
+  args="'-Label','$label','-Vsync','$vsync','-Minutes','$minutes'"
+  [ "$sample" = 1 ] || args="$args,'-NoSample'"
+  [ -z "$input" ] || args="$args,'-InputScript','$input'"
+  [ -z "$options" ] || args="$args,'-Options','$options'"
+  timeout=$(awk -v m="$minutes" 'BEGIN { print (m > 0 ? int(m * 60) + 300 : 86400) }')
+  echo "[deploy] nobody is signed in on $host: playing on the console until the game ends"
+  ssh "$host" "Set-Location '$dest'; & ./win_console.ps1 -Script ./run-test.ps1 -ScriptArgs $args -TimeoutS $timeout"
+else
+  ssh "$host" "powershell -NoProfile -ExecutionPolicy Bypass -File '$dest/start-in-session.ps1' -Label $label$extra -Vsync $vsync -Minutes $minutes"
+  echo "[deploy] started on $host; when the session is over: scripts/fetch-windows-logs.sh --host $host --dest $dest"
+fi

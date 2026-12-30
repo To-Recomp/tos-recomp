@@ -23,9 +23,9 @@ case_list() {  # the cases that exist for a release
   return 0
 }
 
-disc_files() {  # prints the two disc images of a release, unpacking the Japanese .7z archives first
+disc_files() {  # prints the two disc images of a release, unpacking the Japanese .7z archives first when the library holds those
   local r="$1" dir="$lib/${folder[$r]}"
-  if [ "$r" = gtoj ]; then
+  if [ "$r" = gtoj ] && compgen -G "$dir/*.7z" > /dev/null; then
     mkdir -p "$work/gtoj-iso"
     for n in 1 2; do
       [ -n "$(ls "$work/gtoj-iso"/*"Disc $n"*.iso 2>/dev/null)" ] || 7z x -y -o"$work/gtoj-iso" "$dir/Tales of Symphonia (Japan) (Disc $n).7z" > /dev/null
