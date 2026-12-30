@@ -70,10 +70,10 @@ run_case() {  # release case
     SDL_VIDEO_DRIVER=offscreen SDL_AUDIODRIVER=dummy GCRECOMP_AUDIO=null GP_SHOT_EVERY=600 \
     timeout $((secs + 40)) bin/tos_game game/sys/main.dol game/files > "$out/run.log" 2>&1 ) || true
   local shots errors last markers
-  shots=$(ls "$out"/*.ppm 2>/dev/null | wc -l)
+  shots=$(ls "$out"/*.ppm 2>/dev/null | wc -l || true)   # no picture at all: an INCOMPLETE case, not the end of the script
   errors=$(grep -a -c -E "$error_pattern" "$out/run.log" || true)
   last=$(grep -a '^\[script\]' "$out/run.log" | tail -n1 | cut -c1-90)
-  markers=$(ls "$out"/*.ppm 2>/dev/null | xargs -r -n1 basename | sed 's/\.ppm$//' | grep -v '^frame' | tr '\n' ' ')
+  markers=$(ls "$out"/*.ppm 2>/dev/null | xargs -r -n1 basename | sed 's/\.ppm$//' | grep -v '^frame' | tr '\n' ' ' || true)
   mkdir -p "$work/shots/$r-$c"
   for p in "$out"/*.ppm; do [ -f "$p" ] && magick "$p" -resize 50% "$work/shots/$r-$c/$(basename "${p%.ppm}").png"; done
   local stuck; stuck=$(grep -a -c -E "$stuck_pattern" "$out/run.log" || true)
