@@ -1,0 +1,13 @@
+# Game patches of the French release (gcrecomp_recompiler --patches; see RelBranchPatch in gcrecomp's rel_recomp.h).
+# A patch is a conditional branch of a module that is ALSO taken while GCRECOMP_PATCHES=<name> is set when the game runs; with
+# the variable unset nothing changes. The instruction is checked against `expected` at translation time, so a patch never
+# lands on another release's code.
+#   name  module  section  offset(hex, in the section)  expected-word(hex)
+#
+# uncap_field_fps: the field code (the world map included) ends a frame with
+#     GXCopyDisp; GXDrawDone; if (VIGetRetraceCount() == the count at the last present) wait one retrace; present (which waits one retrace)
+# so a frame that is ready within a retrace still takes two (25 images/s at 50 Hz, 30 at 60 Hz). The `bne` below (0x9000D274
+# in the generated sources' addresses) skips the first wait; taking it always leaves the present's own wait, one retrace per frame.
+# The logic stays in step because it counts the retraces a frame took (the "late frame" flag at r13-0x79D3, read by
+# 22 places of main.dol as `x -= flag + 1`, `x = (flag + 1) * 0x2A`, ...): a frame of one retrace gives flag 0, as every field frame does.
+uncap_field_fps  FR_m_Top2field.rel  2  D274  40820008

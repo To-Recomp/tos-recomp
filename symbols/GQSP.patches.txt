@@ -1,0 +1,8 @@
+# Game patches of this release (gcrecomp_recompiler --patches; see RelBranchPatch in gcrecomp's rel_recomp.h) and the same as GQSF.patches.txt, whose
+# header explains it: a conditional branch of a module that is ALSO taken while GCRECOMP_PATCHES=<name> is set when the game runs (the games' default
+# is set in src/boot.hpp), checked against `expected` at translation time.
+#   name  module  section  offset(hex, in the section)  expected-word(hex)
+#
+# uncap_field_fps: the `bne` that skips the field code's extra retrace wait; found by its surroundings in this release's module
+# (lis r4,0; lwz r0,0(r4); cmplw r0,r3; bne +8; bl; bl; ...: the only such sequence of the module), as it moved: D3AC here, 0xD274 in the French one.
+uncap_field_fps  UK_m_Top2field.rel  2  D3AC  40820008

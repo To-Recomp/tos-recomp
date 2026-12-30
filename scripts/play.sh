@@ -65,6 +65,11 @@ ulimit -s unlimited
 export GCRECOMP_CARD_IMAGE="$dir/card.raw"
 export TOS_SCREENSHOT_DIR="$dir/shots" GP_SHOT_EVERY="$every"
 export GCRECOMP_DIAG_DIR="$dir/diag"
+# The settings overlay (F1): the game's manifest, and the folder where settings.toml and input.toml live. A new session starts with the frame-rate counter on.
+export TOREC_MANIFEST="${TOREC_MANIFEST:-$here/packaging/recomplauncher.json}"
+export RECOMPLAUNCHER_DATA="${RECOMPLAUNCHER_DATA:-$dir/config}"
+mkdir -p "$RECOMPLAUNCHER_DATA"
+[ -f "$RECOMPLAUNCHER_DATA/settings.toml" ] || printf '[video]\nstats = "fps"\n' > "$RECOMPLAUNCHER_DATA/settings.toml"
 [ "$bench" = 1 ] && export GCRECOMP_BENCH=1
 echo "[play] session '$dir' (log: run.log). Close the window to stop."
 set +e

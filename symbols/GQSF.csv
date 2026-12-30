@@ -606,6 +606,8 @@
 0x8015BA7C,__DSP_boot_task
 0x8015BC08,__DSP_insert_task
 0x8015BCA8,__DSP_remove_task
+0x8015C30C,lzx_decode_frame
+0x8015E764,lzx_init
 0x8015EA48,DBInit
 0x8015EA70,__DBExceptionDestinationAux
 0x8015EAC8,__DBIsExceptionMarked

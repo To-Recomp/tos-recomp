@@ -21,6 +21,7 @@ struct ReleaseSymbols {
   fs::path csv;
   fs::path extra_funcs;
   fs::path rels_file;
+  fs::path patches_file;           // <ID>.patches.txt: game patches (--patches); empty when the release has none
   std::vector<std::string> rels;   // the .rel files (names in the disc's files/ folder) the game loads: --rel for each
   std::vector<std::string> missing;  // files of the release this folder lacks (the release cannot be built)
   bool complete() const { return missing.empty(); }
