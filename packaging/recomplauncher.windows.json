@@ -50,6 +50,15 @@
       "{data}",
       "--resume"
     ],
+    "cancel_args": [
+      "--cancel-file",
+      "{cancel_file}"
+    ],
+    "check_args": [
+      "--data",
+      "{data}",
+      "--check"
+    ],
     "label": "Checking the discs and building the game on this computer (takes a while; nothing to install)",
     "done": [
       "{data}/bin/tos_game.exe"
