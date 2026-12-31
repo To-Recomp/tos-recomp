@@ -254,7 +254,7 @@ One compiler process needs 0.6 GB (clang) to 1.2 GB (gcc) or 1.4 GB (Zig with `-
 ## 5. Not in scope / limitations / follow-ups
 
 - Platforms: Linux x86_64 (SteamOS included: same archive, glibc 2.35 or later for `tos-prepare` itself, 2.31 for the game) and Windows x86_64. macOS is not done. Linux on ARM is not built. The Windows port is verified by the unit tests on a Windows runner (MSVC build) and, for the whole pipeline with real Zig, by the release workflow's smoke test; **nobody has yet run the real game on real Windows hardware**.
-- Launcher integration: the launcher's `prepare` command can be `tos-prepare {input:disc1} {input:disc2} --data {data} --cancel-file ...`; the `keeps_copy` rebuild is `tos-prepare --data {data} --resume` (no discs). Not wired here.
+- Launcher integration: the release's `recomplauncher.json` gives the launcher the `prepare` command (`tos-prepare {input:disc1} {input:disc2} --data {data} --resume`; with `keeps_copy` the disc arguments are left out of a rebuild), `cancel_args` (`--cancel-file {cancel_file}`, so that cancelling stops cleanly, on Windows too) and `check_args` (`--data {data} --check`, shown as `needs rebuild` on exit 10). The last two are launcher extensions (launcher `docs/library.md`): earlier launchers ignore them and kill the program on cancel.
 - `gcrecomp` finds a game file by its disc name through `game/paths.tsv` (disc path -> host path, exact name first, then ignoring case), so names that `common` renames for Windows are found; unit-tested with synthetic names, **not run on Windows hardware**. On the TOS discs on Linux every path is unchanged. Needs a `gcrecomp` with that lookup (`feat-paths-tsv`).
 - Disc 2 merged tree acceptance by the game: untested.
 

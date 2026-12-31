@@ -59,6 +59,9 @@ def check(path, m):
     for c in m.get("config", []):
         if c.get("format") == "ini":
             bad(path, "config %s: ini is rejected by the launcher" % c.get("id"))
+    cancel = m.get("prepare", {}).get("cancel_args", [])
+    if cancel and not any("{cancel_file}" in a for a in cancel):
+        bad(path, "prepare.cancel_args needs {cancel_file}")
     seen = set()
     for s in m.get("settings", []):
         sid = s.get("id", "")
