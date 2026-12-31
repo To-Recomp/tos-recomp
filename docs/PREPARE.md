@@ -273,4 +273,33 @@ First end-to-end run of the published Linux archive (`v0.1.0-rc.7`, nothing inst
 
 The instance is 2.1 GB. `--check` says every stage is up to date and `--resume` skips all six in 0.26 s without the discs. The built harness `tos_boot` ran 75 s: 4496 frames presented, no unknown GP command, the game's memory-card dialog on screen.
 
-Still pending, tracked in To-Recomp/tos-recomp issues #42 (Windows and Steam Deck), #43 (build speed of `-O0`/`-Og`/`-O1` on slow machines, `--funcs-per-file` balance, symbol-change file count) and #44 (follow-ups above).
+### 6.1 First-run build: optimisation level (#43)
+
+Measured 2026-12-31 on the French release (tos-recomp `e84c092`, gcrecomp `d9b8065`, Zig 0.17.1, `-target x86_64-linux-gnu.2.31`), the generated code compiled with `scripts/measure-compile.sh --jobs 4` pinned to 4 cores / 8 threads of the desktop (9800X3D, 60 GB). Other programs were running, so read the times as about 10 % accurate. A 4-core laptop or a Steam Deck is slower than these cores.
+
+| Flags (all `-g0`) | Compile wall | CPU seconds | Largest process | Objects |
+| --- | --- | --- | --- | --- |
+| `-O1` (releases), 3 runs | 74-79 s | 232-249 s | 860 MB | 57 MB |
+| `-O0 -fno-sanitize=undefined` | 13.3 s | 45 s | 600 MB | 67 MB |
+| `-Og -fno-sanitize=undefined` | 12.7 s | 43 s | 560 MB | 67 MB |
+| `-O0` alone | 114 s | 296 s | 3.6 GB | 1.2 GB |
+| `-Og` alone | 74 s | 245 s | 3.6 GB | 1.2 GB |
+
+`zig c++` turns the undefined-behaviour sanitizer on for `-O0` and `-Og`: without `-fno-sanitize=undefined` they are no faster than `-O1` and need four times the memory. The whole `tos-prepare` compile stage (generated code, game sources, link) took 69 s at `-O1` and 22 s at `-O0`.
+
+Run time, games built by `tos-prepare` at both levels, the scripted world-map battle (`tests/input-scripts/gqse-load-battle.txt` with a USA save under the French game code), headless, `gcrecomp/tools/benchmark.py`, two alternated runs of each:
+
+| Scene | `-O1` median | `-O0` median | Game thread, `-O1` / `-O0` |
+| --- | --- | --- | --- |
+| battle and what follows | 60 images/s | 30 images/s | 24-27 % / 72-76 % of a core |
+| world map before the battle | (lasts under a second) | 30 images/s | - / 72-74 % |
+
+**Decision: no `-O0` first build.** It saves about 47 s once and halves the frame rate, even on the fast desktop; a background `-O1` rebuild would take the same time as building at `-O1` in the first place. `-Og` compiles and weighs like `-O0` with Zig and was not run.
+
+`--funcs-per-file` (`-O1`, 4 jobs): 50 → 129 files, 76 s; 100 → 66 files, 71 s; 200 (default) → 36 files; 400 → 20 files, 74 s. No gain worth a change; 400 raises the largest process to 1.1 GB, 50 lowers it to 490 MB.
+
+Adding one name to `symbols/GQSF.csv` changes the text of 2 to 6 generated `.cpp` files (12 random functions) but also `recomp_funcs.h`, and `tos-prepare` keys every object on all generated headers and on the toolkit's content (`prepare/src/stages.cpp`): **every file is compiled again**. Avoiding it needs per-file declarations from the recompiler and a key made of what each file includes; with a full build of about 70 s on 4 cores this has not been done.
+
+Not measured: the classroom and the boss fight at both levels, a Steam Deck, a machine with 16 GB.
+
+Still pending, tracked in To-Recomp/tos-recomp issues #42 (Windows and Steam Deck) and #44 (follow-ups above).
